@@ -6,6 +6,10 @@ import type { PersonaProfile } from '@/lib/personas';
  * A plain <img>, not next/image: the files are small SVGs from /public, which
  * next/image doesn't optimize anyway (it passes SVGs through untouched unless
  * dangerouslyAllowSVG is set), so it would only add a wrapper.
+ *
+ * alt="" is correct only because every current caller shows persona.name as
+ * adjacent text -- the image is decorative in context. A future standalone
+ * usage (no visible name nearby) would need a real alt instead.
  */
 export function PersonaAvatar({
   persona,

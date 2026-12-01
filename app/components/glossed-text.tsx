@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 
 import { Pill } from '@/app/components/pill';
 import { WordPopover } from '@/app/components/word-popover';
@@ -118,6 +118,7 @@ export function GlossedText({
 }) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const descriptionIdPrefix = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const menuAnchorRef = useRef<HTMLElement>(null);
   const previewAnchorRef = useRef<HTMLElement>(null);
@@ -158,6 +159,12 @@ export function GlossedText({
         if (!entry) return <span key={i}>{body}</span>;
 
         const open = openIndex === i;
+        // The hover/focus popover below is sighted-only (pointer-events-none,
+        // so it can't take focus itself). Without this, a keyboard or screen
+        // reader user got the word's meaning only after opening the full
+        // WordMenu -- an extra step mouse users never need. aria-describedby
+        // gives them the same meaning on focus, for free, same as hover.
+        const descriptionId = `${descriptionIdPrefix}-word-${i}`;
         return (
           <span
             key={i}
@@ -170,6 +177,7 @@ export function GlossedText({
             <button
               type="button"
               aria-expanded={open}
+              aria-describedby={descriptionId}
               onClick={(event) => { menuAnchorRef.current = event.currentTarget; setOpenIndex(open ? null : i); }}
               className={`group cursor-pointer border-b-2 border-dashed text-left ${
                 open ? 'border-accent-ink' : 'border-accent-ink/40 hover:border-accent-ink focus:border-accent-ink'
@@ -177,6 +185,7 @@ export function GlossedText({
             >
               {body}
             </button>
+            <span id={descriptionId} className="sr-only">{entry.translation}</span>
             {!open && previewIndex === i && (
               <WordPopover
                 anchorRef={previewAnchorRef}

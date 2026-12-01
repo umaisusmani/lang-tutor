@@ -19,12 +19,18 @@
   --paper: #f7efe4;
   --panel: #fdf8f2;
   --ink: #2c1a0e;
-  --ink-2: #a0826a;
+  /* Darkened from #a0826a: that value was 3.12:1 on --paper at the small
+     sizes it's used at (word/sentence translations, the collapsed-correction
+     summary, note-save errors) -- below the 4.5:1 WCAG AA minimum for normal
+     text. This matches --explain-ink's luminance, which already cleared it. */
+  --ink-2: #7d5f4a;
   --ink-3: #7a6a58;
   --explain-ink: #7d5f4a;
   --line: #2c1a0e;
   --hair: #e0c9b0;
-  --accent: #c4451a;
+  /* Darkened from #c4451a (4.37:1 with --on-accent -- just under AA for the
+     17px, non-bold user message bubble text that sits on it). */
+  --accent: #b8401a;
   --accent-ink: #a03214;
   --yellow: #f5c842;
   --orange: #f0a040;
@@ -76,7 +82,9 @@
  * only 3.03:1. Dark selectors outrank the German OS-dark selector and repeat
  * every Turkish light token so the selected palette wins in either theme. */
 :root[data-lang="tr"] {
-  --paper: #fdf0ec; --panel: #fffaf8; --ink: #2e1714; --ink-2: #a87a72;
+  /* --ink-2 darkened from #a87a72 (3.34:1 on this palette's --paper, the
+     same AA gap as the default palette) to match --explain-ink's luminance. */
+  --paper: #fdf0ec; --panel: #fffaf8; --ink: #2e1714; --ink-2: #8a5a50;
   --ink-3: #85655e; --explain-ink: #8a5a50; --line: #2e1714;
   --hair: #f0d5cc; --accent: #b43f3b; --accent-ink: #9c3733;
   --yellow: #f0544f; --orange: #f7a072; --soft: #fae6e0; --dot: #f2dcd5;

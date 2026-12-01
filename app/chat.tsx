@@ -370,7 +370,7 @@ export default function Chat({
               <button
                 type="button"
                 onClick={() => scrollToBottom('smooth')}
-                className="border-line bg-panel hover:bg-yellow hover:text-on-bright absolute bottom-3 left-1/2 -translate-x-1/2 animate-[fade-rise_160ms_ease-out] rounded-full border-2 px-3 py-1.5 font-mono text-[11px] shadow-[3px_3px_0_var(--line)]"
+                className="border-line bg-panel hover:bg-yellow hover:text-on-bright absolute bottom-3 left-1/2 flex min-h-11 -translate-x-1/2 items-center animate-[fade-rise_160ms_ease-out] rounded-full border-2 px-3.5 font-mono text-[11px] shadow-[3px_3px_0_var(--line)]"
               >
                 ↓ new message
               </button>

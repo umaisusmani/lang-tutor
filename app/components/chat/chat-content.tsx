@@ -567,7 +567,7 @@ export function ChatComposer({
               disabled={capped}
               aria-label={`Message in ${activeLanguage.name}`}
               placeholder={activeLanguage.composerPlaceholder}
-              className="border-line bg-panel text-ink placeholder:text-ink-3 focus:shadow-[3px_3px_0_var(--line)] min-w-0 flex-1 rounded-full border-2 px-[18px] py-3 text-base outline-none transition-shadow duration-150 disabled:opacity-60"
+              className="border-line bg-panel text-ink placeholder:text-ink-3 shadow-[3px_3px_0_var(--line)] focus:shadow-[2px_2px_0_var(--line)] min-w-0 flex-1 rounded-full border-2 px-[18px] py-3 text-base outline-none transition-shadow duration-150 disabled:opacity-60 disabled:shadow-none"
             />
             {busy && onStop ? (
               <Button
@@ -575,7 +575,7 @@ export function ChatComposer({
                 variant="dark"
                 onClick={onStop}
                 aria-label="Stop reply"
-                className="flex-none px-[22px] py-3 text-xl active:translate-x-px active:translate-y-px"
+                className="flex-none px-[22px] py-3 text-xl shadow-[3px_3px_0_var(--line)] transition-[transform,box-shadow,background-color,color] duration-120 ease-out hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_var(--line)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none"
               >
                 ■
               </Button>
@@ -584,7 +584,7 @@ export function ChatComposer({
                 variant="dark"
                 type="submit"
                 disabled={busy || capped || !input.trim()}
-                className="flex-none px-[22px] py-3 text-xl active:translate-x-px active:translate-y-px"
+                className="flex-none px-[22px] py-3 text-xl shadow-[3px_3px_0_var(--line)] transition-[transform,box-shadow,background-color,color] duration-120 ease-out hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_var(--line)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none disabled:shadow-none"
               >
                 {activeLanguage.sendButtonLabel}
               </Button>

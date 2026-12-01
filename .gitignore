@@ -49,3 +49,8 @@ next-env.d.ts
 # design handoff export (reference for implementing, not shipped code)
 *.zip
 design_handoff_*/
+
+# impeccable skill: keep local-only, nothing from it committed
+.impeccable/
+.agents/skills/impeccable/
+.claude/skills/impeccable

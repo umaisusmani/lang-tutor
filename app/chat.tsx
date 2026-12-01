@@ -83,7 +83,7 @@ export default function Chat({
   const [locallySaved, setLocallySaved] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [noteCategories, setNoteCategories] = useState<NoteCategory[]>([]);
   const conversationId = useRef(initialConversationId);
-  const { messages, sendMessage, status, error } = useChat<LangTutorUIMessage>({
+  const { messages, sendMessage, status, error, stop } = useChat<LangTutorUIMessage>({
     messages: initialMessages,
     // The whole request failed (model down, rate-limited upstream, a 500 from
     // startChatTurn). The inline message under the thread stays -- a reply
@@ -394,6 +394,7 @@ export default function Chat({
             }
             onInputChange={setInput}
             onSend={send}
+            onStop={stop}
           />
         </div>
 

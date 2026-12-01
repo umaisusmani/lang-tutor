@@ -47,6 +47,39 @@ const MISTAKE_TYPE_LABELS: Record<(typeof MISTAKE_TYPES)[number], string> = {
   other: 'grammar',
 };
 
+// Plain-language gloss for each mistake type's badge, since the label above
+// is the linguistic term itself (e.g. "vowel harmony") and can't double as
+// its own explanation for a learner who's never seen the term before.
+const MISTAKE_TYPE_HINTS: Record<(typeof MISTAKE_TYPES)[number], string> = {
+  word_order: "the words aren't in the usual order",
+  case_declension: 'the word ending needs to match its grammatical role',
+  case_suffix: 'the ending needs to match its grammatical role',
+  gender_article: 'wrong gender or "the / a" word',
+  vowel_harmony: "the word's vowels need to match its pattern",
+  verb_conjugation: "the verb's ending doesn't match who's doing it",
+  auxiliary_verb: 'wrong helper verb',
+  tense_aspect: 'wrong tense',
+  preposition: 'wrong small connecting word (like "in" or "on")',
+  postposition: 'wrong small connecting word after the noun',
+  adjective_ending: "the describing word's ending doesn't match",
+  possessive_suffix: "wrong ending for showing something belongs to someone",
+  buffer_consonant: 'a connecting sound is missing or extra between word parts',
+  plural_form: 'wrong plural ending',
+  word_choice: "not quite the right word for what you meant",
+  other: 'a grammar slip',
+};
+
+// CEFR is the standard, but naming it "B1" with nothing else assumes the
+// learner already knows the scale -- this is the plain-language anchor for
+// the badge that names it.
+const CEFR_LEVEL_NAMES: Record<CefrLevel, string> = {
+  A1: 'beginner',
+  A2: 'elementary',
+  B1: 'intermediate',
+  B2: 'upper-intermediate',
+  C1: 'advanced',
+};
+
 export type ExplanationRequest = {
   kind: ExplainKind;
   messageId: string | null;
@@ -91,7 +124,7 @@ export function ChatWelcome({
           </div>
         </div>
         <span className="font-display text-ink-3 text-[13px] tracking-[0.12em] uppercase">
-          level {level}
+          level {level} ({CEFR_LEVEL_NAMES[level]})
           {remaining !== null && ` · ${remaining} ${signedIn ? 'messages left' : 'free messages'}`}
         </span>
         <h1 className="font-display text-[52px] leading-none font-black tracking-[0.02em]">
@@ -360,7 +393,10 @@ function CorrectionCard({
   noteCategories: NoteCategory[];
   onExplain: () => void;
 }) {
-  const [open, setOpen] = useState(true);
+  // Collapsed by default -- the summary line below already says enough to
+  // not miss it, and opening every correction automatically was pushing the
+  // composer off-screen on mobile after every single reply.
+  const [open, setOpen] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState(noteTextToHtml(correction.explanation ?? ''));
   const [categoryDraft, setCategoryDraft] = useState(correction.mistakeType ? MISTAKE_TYPE_LABELS[correction.mistakeType] : '');
@@ -419,6 +455,12 @@ function CorrectionCard({
       {!open && <div className="text-ink-2 flex min-h-11 animate-[fade-rise_160ms_ease-out] items-center pr-10 font-mono text-[11px]">{summary}</div>}
       <div className="gloss-panel" data-open={open} inert={!open}>
         <div className="pt-[18px] pb-3.5">
+          {correction.hasMistake && (
+            <p className="text-ink-3 mb-2 font-mono text-[11px] leading-[1.6]">
+              Nice try — here&apos;s one thing to adjust:{' '}
+              {correction.mistakeType && MISTAKE_TYPE_HINTS[correction.mistakeType]}
+            </p>
+          )}
           <div className="flex flex-col items-start gap-2 pr-8 sm:flex-row sm:items-start sm:gap-3">
             <GlossedText
               className="flex-1 text-[18px] leading-[1.6]"
@@ -490,6 +532,7 @@ export function ChatComposer({
   quotaNotice,
   onInputChange,
   onSend,
+  onStop,
 }: {
   input: string;
   busy: boolean;
@@ -500,6 +543,10 @@ export function ChatComposer({
   quotaNotice: ReactNode;
   onInputChange: (value: string) => void;
   onSend: (text: string) => void;
+  /** Lets the learner cancel a reply that's still being sent or streamed in,
+   * instead of only being able to wait it out. Omit to keep Send's old
+   * disabled-while-busy behavior (e.g. a harness with no abort wired up). */
+  onStop?: () => void;
 }) {
   return (
     <form
@@ -522,14 +569,26 @@ export function ChatComposer({
               placeholder={activeLanguage.composerPlaceholder}
               className="border-line bg-panel text-ink placeholder:text-ink-3 focus:shadow-[3px_3px_0_var(--line)] min-w-0 flex-1 rounded-full border-2 px-[18px] py-3 text-base outline-none transition-shadow duration-150 disabled:opacity-60"
             />
-            <Button
-              variant="dark"
-              type="submit"
-              disabled={busy || capped || !input.trim()}
-              className="flex-none px-[22px] py-3 text-xl active:translate-x-px active:translate-y-px"
-            >
-              {activeLanguage.sendButtonLabel}
-            </Button>
+            {busy && onStop ? (
+              <Button
+                type="button"
+                variant="dark"
+                onClick={onStop}
+                aria-label="Stop reply"
+                className="flex-none px-[22px] py-3 text-xl active:translate-x-px active:translate-y-px"
+              >
+                ■
+              </Button>
+            ) : (
+              <Button
+                variant="dark"
+                type="submit"
+                disabled={busy || capped || !input.trim()}
+                className="flex-none px-[22px] py-3 text-xl active:translate-x-px active:translate-y-px"
+              >
+                {activeLanguage.sendButtonLabel}
+              </Button>
+            )}
           </div>
         </>
       )}

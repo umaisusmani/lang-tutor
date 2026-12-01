@@ -1,51 +1,20 @@
 @AGENTS.md
 
-## Implementation work goes to Codex
+## Verifying changes
 
-In this project, Claude's job is to plan, scope, and verify -- not to write
-or edit application code directly. Any task that involves writing or
-changing files under `app/`, `lib/`, or other source directories (not docs,
-not pure investigation/research) is implemented by the `codex` CLI, not by
-Claude's own Edit/Write tools. This doesn't apply to editing this repo's own
-doc files (`CLAUDE.md`, `AGENTS.md`, `README.md`, `ROADMAP.md`,
-`docs/TECHNICAL.md`, `plans/*.md`) -- Claude edits those directly.
+Before reporting work as done, run `npx tsc --noEmit -p .`, `npx eslint .`,
+`npm test` and `npm run test:ui`, and fix every failure.
 
-1. Write a self-contained prompt to a scratch file first. Codex starts with
-   none of the conversation's context, so the prompt has to spell out
-   whatever a fresh engineer would need: exact file paths, the relevant
-   pieces of this project's own conventions (design tokens in
-   `app/globals.css`, the brutalist button classes, the font roles, the
-   English-everywhere-except-the-chat-interface rule), and the precise
-   scope -- what to change and what not to touch.
-2. Run it non-interactively: `cat prompt.txt | codex exec -s workspace-write
-   -C <repo root> -o <final-message file> -`. `-s workspace-write` lets it
-   read/write within the repo and run shell commands (so it can run its own
-   `tsc`/`eslint` checks) without network access or touching anything
-   outside the working directory. Never pass
-   `--dangerously-bypass-approvals-and-sandbox`.
-3. Tell it explicitly, every time: read `AGENTS.md` and `CLAUDE.md` first;
-   never create a git commit; run `npx tsc --noEmit -p .` and `npx eslint .`
-   and fix every error before finishing; report file-by-file what changed
-   and what it deliberately skipped and why.
-4. After it finishes, Claude verifies independently rather than taking its
-   summary on faith: `git diff --stat` to confirm only the expected files
-   changed, rerun `tsc`/`eslint` itself, and read the actual diff on
-   anything non-mechanical before reporting the work as done.
-5. `tsc`/`eslint` only catch compile errors and lint issues -- they don't
-   catch behavioral bugs (e.g. two buttons sharing one loading flag, so
-   clicking one changes the other's label). For any change to stateful,
-   interactive UI (anything with its own `useState`/event handlers, not pure
-   styling), Codex also writes a focused component test under
-   `*.test.tsx` next to the file it changed, using Vitest + React Testing
-   Library (`npm run test:ui` runs these; `jsdom` environment, `@/` alias,
-   and `@testing-library/jest-dom` matchers are already configured in
-   `vitest.config.mts` -- this is separate from the existing `npm test`,
-   which stays Node's built-in test runner over `lib/*.test.ts` and is
-   untouched by this). The test should exercise the actual bug/behavior in
-   question (render, fire the real event, assert on what the user would
-   see) rather than re-asserting implementation details. Claude runs
-   `npm run test:ui` itself as part of step 4's verification, alongside
-   `tsc`/`eslint`.
+`tsc`/`eslint` only catch compile errors and lint issues, not behavioral bugs
+(e.g. two buttons sharing one loading flag, so clicking one changes the
+other's label). For any change to stateful, interactive UI (anything with its
+own `useState`/event handlers, not pure styling), also write a focused
+component test in a `*.test.tsx` next to the file, using Vitest + React
+Testing Library (`npm run test:ui`; `jsdom`, the `@/` alias and
+`@testing-library/jest-dom` are configured in `vitest.config.mts`; `npm test`
+stays Node's built-in runner over `lib/*.test.ts`). The test should exercise
+the real behavior (render, fire the real event, assert on what the user would
+see), not implementation details.
 
 ## Keeping docs in sync
 

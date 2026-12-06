@@ -23,12 +23,14 @@ function paste(target: HTMLElement, data: Record<string, string>) {
 
 const lastHtml = (onChange: ReturnType<typeof vi.fn>) => onChange.mock.calls.at(-1)?.[0] as string;
 
-test('the toolbar is just bold, italic, highlight, bullet list and link', async () => {
+test('shows the full formatting toolbar', async () => {
   setup();
   await editor();
   const toolbar = screen.getByRole('toolbar', { name: 'Note formatting' });
-  const names = within(toolbar).getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent);
-  expect(names).toEqual(['Bold', 'Italic', 'Highlight', 'Bullet list', 'Link']);
+  for (const name of ['Bold', 'Italic', 'Underline', 'Strikethrough', 'Highlight', 'Heading 2', 'Heading 3', 'Bullet list',
+    'Numbered list', 'Blockquote', 'Inline code', 'Code block', 'Link', 'Horizontal rule', 'Insert table', 'Undo', 'Redo', 'Clear formatting']) {
+    expect(within(toolbar).getByRole('button', { name })).toBeInTheDocument();
+  }
 });
 
 test('initial value, including legacy notes, is loaded through the sanitizer', async () => {
@@ -49,14 +51,42 @@ test('typing emits sanitized html and the toolbar applies formatting', async () 
   expect(screen.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the bullet list tool wraps and unwraps a paragraph', async () => {
+test('block tools make headings, lists and quotes', async () => {
   const { onChange } = setup('<p>item</p>');
   await editor();
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Bullet list' }));
   await waitFor(() => expect(lastHtml(onChange)).toBe('<ul><li><p>item</p></li></ul>'));
   await user.click(screen.getByRole('button', { name: 'Bullet list' }));
-  await waitFor(() => expect(lastHtml(onChange)).toBe('<p>item</p>'));
+  await user.click(screen.getByRole('button', { name: 'Heading 2' }));
+  await waitFor(() => expect(lastHtml(onChange)).toBe('<h2>item</h2>'));
+  await user.click(screen.getByRole('button', { name: 'Heading 2' }));
+  await user.click(screen.getByRole('button', { name: 'Blockquote' }));
+  await waitFor(() => expect(lastHtml(onChange)).toBe('<blockquote><p>item</p></blockquote>'));
+});
+
+test('table controls appear only inside a table and add or remove rows and columns', async () => {
+  const { onChange } = setup('<p>text</p>');
+  await editor();
+  const user = userEvent.setup();
+  expect(screen.queryByRole('button', { name: 'Add row below' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Insert table' }));
+  await waitFor(() => expect(lastHtml(onChange)).toContain('<table>'));
+  const rows = () => (lastHtml(onChange).match(/<tr>/g) ?? []).length;
+  const cols = () => (/<tr>(.*?)<\/tr>/.exec(lastHtml(onChange))?.[1].match(/<t[hd]>/g) ?? []).length;
+  expect(rows()).toBe(3);
+  expect(cols()).toBe(3);
+  await user.click(await screen.findByRole('button', { name: 'Add row below' }));
+  await waitFor(() => expect(rows()).toBe(4));
+  await user.click(screen.getByRole('button', { name: 'Add column right' }));
+  await waitFor(() => expect(cols()).toBe(4));
+  await user.click(screen.getByRole('button', { name: 'Delete row' }));
+  await waitFor(() => expect(rows()).toBe(3));
+  await user.click(screen.getByRole('button', { name: 'Delete column' }));
+  await waitFor(() => expect(cols()).toBe(3));
+  await user.click(screen.getByRole('button', { name: 'Delete table' }));
+  await waitFor(() => expect(lastHtml(onChange)).not.toContain('<table>'));
+  expect(screen.queryByRole('button', { name: 'Add row below' })).not.toBeInTheDocument();
 });
 
 test('a link needs an allowed URL', async () => {

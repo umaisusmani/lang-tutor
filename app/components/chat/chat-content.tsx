@@ -108,12 +108,16 @@ function correctionMeta(reply: LangTutorUIMessage) {
 
 export function ChatWelcome({
   level,
+  remaining,
+  signedIn,
   starters,
   disabled,
   persona,
   onSend,
 }: {
   level: CefrLevel;
+  remaining: number | null;
+  signedIn: boolean;
   starters: Starter[];
   disabled: boolean;
   persona: PersonaProfile;
@@ -121,43 +125,47 @@ export function ChatWelcome({
 }) {
   const heading = activeLanguage.chatWelcomeHeading;
   return (
-    <main className="flex min-h-full flex-col justify-end gap-6 px-4 pt-6 pb-4">
-      {/* The tutor speaks first, like any other message in the thread; there is
-          no poster headline. The persona's name already sits in the bar above. */}
-      <div className="flex max-w-[92%] items-start gap-3">
-        <PersonaAvatar persona={persona} size={32} className="mt-[3px]" />
-        <div className="flex min-w-0 flex-col gap-2">
-          <p className="text-ink text-xl leading-[1.6]">
-            {heading.beforeAccent}<span className="text-accent">{heading.accent}</span>{heading.afterAccent}
-          </p>
-          <p className="text-ink-2 max-w-[52ch] text-base">
-            Chat with {persona.name} in {activeLanguage.name}, however rough. Don&apos;t know a word? Write it
-            in English and you&apos;ll see how to say it in {activeLanguage.name}.
-          </p>
-          <p className="text-ink-2 text-sm">Level {level} ({CEFR_LEVEL_NAMES[level]})</p>
-        </div>
-      </div>
-
-      {starters.length > 0 && (
-        <div className="flex flex-col gap-2 pl-11">
-          <span className="text-ink-2 text-sm font-semibold">Or start with</span>
-          <div className="flex flex-wrap gap-2">
-            {starters.map(([target, en]) => (
-              <button
-                key={target}
-                type="button"
-                disabled={disabled}
-                onClick={() => onSend(target)}
-                title={en}
-                className="border-control bg-panel hover:bg-soft flex min-h-11 cursor-pointer flex-col items-start justify-center rounded-lg border px-3.5 py-1.5 text-left transition-colors disabled:cursor-default disabled:opacity-50"
-              >
-                <span className="text-ink text-base">{target}</span>
-                <span className="text-ink-2 text-sm">{en}</span>
-              </button>
-            ))}
+    <main className="flex min-h-full flex-col justify-start gap-8 px-4 py-8 md:justify-center md:py-12">
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center gap-3">
+          <span className="hover:animate-[wiggle_400ms_ease-in-out]"><PersonaAvatar persona={persona} size={48} /></span>
+          <div className="flex flex-col">
+            <span className="font-display text-ink text-2xl leading-none">{persona.name}</span>
+            <span className="text-ink-2 text-sm">
+              {[persona.age, persona.city].filter((value) => value != null).join(' · ')}
+            </span>
           </div>
         </div>
-      )}
+        <span className="text-ink-2 text-sm">
+          Level {level} ({CEFR_LEVEL_NAMES[level]})
+          {remaining !== null && ` · ${remaining} ${signedIn ? 'messages left' : 'free messages'}`}
+        </span>
+        <h1 className="font-display text-ink text-6xl leading-[0.95] sm:text-7xl">
+          {heading.beforeAccent}<span className="text-accent inline-block -rotate-2">{heading.accent}</span>{heading.afterAccent}
+        </h1>
+        <p className="text-ink-2 max-w-[52ch] text-lg">
+          Chat with {persona.name} in {activeLanguage.name}, however rough. Don&apos;t know a word? Just write it
+          in English and you&apos;ll see how to say it in {activeLanguage.name}. Every reply comes with a
+          translation, and a correction when something&apos;s off.
+        </p>
+      </div>
+
+      <div className="flex flex-col gap-2.5">
+        <span className="text-ink-2 text-sm font-semibold">Or start with</span>
+        {starters.map(([target, en], index) => (
+          <button
+            key={target}
+            type="button"
+            disabled={disabled}
+            onClick={() => onSend(target)}
+            style={{ '--pop-tilt': index % 2 === 0 ? '-0.4deg' : '0.4deg' } as React.CSSProperties}
+            className="pop border-control bg-panel flex min-h-11 cursor-pointer flex-col gap-0.5 rounded-lg border px-4 py-3.5 text-left disabled:cursor-default disabled:opacity-50"
+          >
+            <span className="text-ink text-xl">{target}</span>
+            <span className="text-ink-2 text-sm">{en}</span>
+          </button>
+        ))}
+      </div>
     </main>
   );
 }

@@ -29,11 +29,9 @@ test('standalone launcher opens Ask and Translate and closes', () => {
   expect(trigger).toHaveAttribute('aria-expanded', 'false');
   fireEvent.click(trigger);
   expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  // Translate is the first tab and the default landing.
-  expect(screen.getByRole('tab', { name: 'Translate' })).toHaveAttribute('aria-selected', 'true');
-  expect(screen.getByRole('textbox', { name: 'Text to translate from English' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('tab', { name: 'Ask' }));
   expect(screen.getByRole('tab', { name: 'Ask' })).toHaveAttribute('aria-selected', 'true');
+  fireEvent.click(screen.getByRole('tab', { name: 'Translate' }));
+  expect(screen.getByRole('textbox', { name: 'Text to translate from English' })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Close learning panel' }));
   expect(trigger).toHaveAttribute('aria-expanded', 'false');
 });

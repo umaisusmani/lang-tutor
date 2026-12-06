@@ -20,7 +20,7 @@ import type { VocabSource } from '@/lib/types/db';
 import type { TranslationDirection } from '@/lib/translator';
 
 type ToolView = 'ask' | 'translate';
-const toolViews: ToolView[] = ['translate', 'ask'];
+const toolViews: ToolView[] = ['ask', 'translate'];
 const toolViewLabels: Record<ToolView, string> = { ask: 'Ask', translate: 'Translate' };
 
 // Wide enough to keep the thread readable beside a 420px column.
@@ -100,7 +100,7 @@ export function ChatSidePanel({
   onAuthRequired: () => void;
   onClose: () => void;
 }) {
-  const [view, setView] = useState<ToolView>('translate');
+  const [view, setView] = useState<ToolView>('ask');
   // Adjusted during render rather than in an effect (React's recommended
   // pattern for state that depends on a prop change): `wasOpen` lets us tell
   // "just opened" from "still open while re-rendering for other reasons",
@@ -339,8 +339,23 @@ export function ChatSidePanel({
         className="border-hair bg-panel text-ink fixed inset-x-0 top-auto bottom-0 m-0 h-[72dvh] max-h-[72dvh] w-full max-w-none rounded-t-xl border-t p-0 sm:inset-y-0 sm:right-0 sm:left-auto sm:h-dvh sm:max-h-dvh sm:w-[min(90vw,440px)] sm:rounded-none sm:border-t-0 sm:border-l backdrop:bg-black/40"
       >
         <div className="flex h-full min-h-0 flex-col">
-        <div className="border-hair flex items-center gap-2 border-b px-3 py-2">
-          <div role="tablist" aria-label="Learning tools" className="flex min-w-0 flex-1 gap-1">
+        <div className="border-hair flex items-center gap-3 border-b px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <h2 className="font-display text-ink text-2xl leading-none">Learning tools</h2>
+            <p className="text-ink-2 mt-1 text-sm">Separate from your chat</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close learning panel"
+            className="text-ink-2 hover:bg-yellow hover:text-on-bright flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-md transition-colors"
+          >
+            <Icon name="x" size={20} />
+          </button>
+        </div>
+
+        <div className="border-hair border-b p-2">
+          <div role="tablist" aria-label="Learning tools" className="flex gap-1">
             {toolViews.map((tab) => (
               <button
                 key={tab}
@@ -362,7 +377,7 @@ export function ChatSidePanel({
                 aria-controls={`tools-view-${tab}`}
                 onClick={() => changeView(tab)}
                 className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3.5 text-base transition-colors ${
-                  view === tab ? 'bg-soft text-ink font-bold' : 'text-ink-2 hover:bg-soft font-medium'
+                  view === tab ? 'bg-yellow text-on-bright font-bold' : 'text-ink-2 hover:bg-soft font-medium'
                 }`}
               >
                 <Icon name={tab === 'ask' ? 'ask' : 'translate'} size={18} />
@@ -370,14 +385,6 @@ export function ChatSidePanel({
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close learning panel"
-            className="text-ink-2 hover:bg-soft hover:text-ink flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-md"
-          >
-            <Icon name="x" size={20} />
-          </button>
         </div>
 
         {view === 'ask' ? (

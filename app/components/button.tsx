@@ -11,14 +11,13 @@ type ButtonProps = ButtonStyle & (
   | ({ href?: never } & ComponentProps<'button'>)
 );
 
-// Flat and quiet: a 6px radius, a 1px border and a colour change on hover. No
-// offset shadows, no translate-on-press; the only elevation in the app is the
-// single soft --shadow-float on things that actually float (menus, dialogs).
+// Flat, 6px radius, 1px border. Primary and secondary buttons are playful: they
+// lift off the page with a hard shadow on hover (the `.pop` rule in globals.css).
 // Every variant keeps a 1px border so a swap never changes the box size.
 const base = 'inline-flex items-center justify-center gap-2 rounded-md border font-semibold no-underline cursor-pointer transition-colors duration-120 ease-out disabled:cursor-default disabled:opacity-50';
 const styles = {
-  primary: 'border-transparent bg-yellow text-on-bright hover:bg-yellow-hover',
-  secondary: 'border-control bg-panel text-ink hover:bg-soft',
+  primary: 'pop border-ink bg-yellow text-on-bright hover:bg-yellow-hover',
+  secondary: 'pop border-control bg-panel text-ink hover:bg-soft',
   // Quiet: no fill and no outline until hovered. For toolbars and icon buttons.
   ghost: 'border-transparent bg-transparent text-ink-2 hover:bg-soft hover:text-ink',
   dark: 'border-transparent bg-ink text-paper hover:bg-accent hover:text-on-accent disabled:opacity-40',

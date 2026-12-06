@@ -15,7 +15,7 @@ import { activeLanguage } from '@/lib/languages';
 export function Brand({ compactOnMobile = false }: { compactOnMobile?: boolean }) {
   return (
     <Link href="/?c=new" className="flex min-h-11 items-center gap-2 no-underline">
-      <div className="bg-yellow text-on-bright font-display flex h-8 w-8 flex-none items-center justify-center rounded-md text-xl leading-none">
+      <div className="bg-yellow text-on-bright font-display hover:animate-[wiggle_400ms_ease-in-out] flex h-8 w-8 flex-none items-center justify-center rounded-md text-xl leading-none">
         S
       </div>
       <span className={`font-display text-ink text-2xl leading-none ${compactOnMobile ? 'max-[379px]:hidden' : ''}`}>

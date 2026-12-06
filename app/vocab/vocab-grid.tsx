@@ -15,8 +15,7 @@ import { activeLanguage } from '@/lib/languages';
 import type { VocabEntry } from '@/lib/types/db';
 
 /**
- * Saved words as a list: the word, its meaning and the sentence it came from
- * on one row. "Hide all meanings" turns the list into a self-test (tap a row to
+ * Saved words as cards: the word, its meaning and the sentence it came from. "Hide all meanings" turns the list into a self-test (tap a row to
  * check yourself); the focused Practice session is the real flashcard flow.
  *
  * State is "show all" plus the cards flipped away from it. A card is revealed
@@ -113,46 +112,53 @@ export function VocabGrid({ entries, dueWordIds }: { entries: VocabEntry[]; dueW
         </Button>
       </div>
 
-      <ul className="border-hair divide-hair divide-y border-y">
-        {visible.map((entry) => {
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
+        {visible.map((entry, index) => {
           const revealed = revealAll !== flipped.has(entry.id);
           const missing = !entry.translation?.trim();
           const isDue = due.has(entry.id);
           return (
-            // Keep the controls separate from the toggle button: nested buttons
+            // Keep the controls separate from the flip button: nested buttons
             // are invalid, and each action needs its own click target.
-            <li key={entry.id} className="group relative flex items-start">
+            <li
+              key={entry.id}
+              style={{ '--pop-tilt': index % 2 === 0 ? '-0.5deg' : '0.5deg' } as React.CSSProperties}
+              className={`pop border-control relative flex min-h-[140px] flex-col rounded-lg border ${
+                revealed ? 'bg-mark/40' : 'bg-panel'
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => toggleCard(entry.id)}
                 aria-expanded={revealed}
-                className="hover:bg-soft grid min-h-14 min-w-0 flex-1 cursor-pointer gap-x-6 gap-y-0.5 px-2 py-3 text-left transition-colors sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_minmax(0,1.3fr)]"
+                className="flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 rounded-lg px-4 pt-4 pb-2 text-left"
               >
-                <span className="text-ink text-lg font-bold break-words">{entry.lemma}</span>
+                <span className="font-display text-ink min-h-9 pr-24 text-2xl leading-tight break-words">{entry.lemma}</span>
                 {revealed ? (
-                  <span className="flex min-w-0 animate-[fade-rise_160ms_ease-out] flex-col gap-0.5">
+                  <span className="flex min-w-0 animate-[fade-rise_160ms_ease-out] flex-col gap-1">
                     <span className="text-ink text-base break-words">
                       {entry.translation ?? 'No translation saved'}
                     </span>
                     {/* Where the learner met the word. Words saved before
                         examples were recorded have none. */}
                     {entry.example_sentence && (
-                      <span className="text-ink-2 text-sm break-words">{entry.example_sentence}</span>
+                      <span className="text-ink-2 text-sm break-words italic">{entry.example_sentence}</span>
                     )}
                   </span>
                 ) : (
                   <span className="text-ink-2 text-sm">Tap to reveal</span>
                 )}
-                <span className="text-ink-2 flex flex-col text-sm sm:pt-1">
-                  {missing ? (
-                    <span className="text-accent-ink font-semibold">Missing meaning · not in review</span>
-                  ) : isDue ? (
-                    <span className="text-ink flex items-center gap-1.5 font-semibold"><span aria-hidden="true" className="bg-accent h-2 w-2 rounded-full" /> Ready to review</span>
-                  ) : null}
-                  <span>{entry.source === 'mistake' ? 'From a correction' : 'Saved'} · {new Date(entry.created_at).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span>
-                </span>
               </button>
-              <div className="flex flex-none items-center pt-1.5 pr-1">
+
+              <div className="text-ink-2 flex flex-col px-4 pt-1 pb-3 text-sm">
+                {missing ? (
+                  <span className="text-accent-ink font-semibold">Missing meaning · not in review</span>
+                ) : isDue ? (
+                  <span className="text-ink flex items-center gap-1.5 font-semibold"><span aria-hidden="true" className="bg-accent h-2 w-2 rounded-full" /> Ready to review</span>
+                ) : null}
+                <span>{entry.source === 'mistake' ? 'From a correction' : 'Saved'} · {new Date(entry.created_at).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span>
+              </div>
+              <div className="absolute top-2 right-2 flex items-center">
                 <button type="button" aria-label={`Edit ${entry.lemma}`} title="Edit" onClick={() => setEditing(entry)}
                   className="text-ink-2 hover:text-ink hover:bg-soft flex h-11 w-11 cursor-pointer items-center justify-center rounded-md transition-colors">
                   <Icon name="pencil" size={18} />

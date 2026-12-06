@@ -155,6 +155,7 @@ test('Put in chat sends the English-to-target translation to the composer', asyn
   const onPutInChat = vi.fn();
   const onClose = vi.fn();
   render(panel({ onPutInChat, onClose }));
+  await userEvent.click(screen.getByRole('tab', { name: 'Translate' }));
   await userEvent.type(screen.getByRole('textbox', { name: 'Text to translate from English' }), 'good morning');
   await userEvent.click(screen.getByRole('button', { name: 'Translate' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Put in chat' }));

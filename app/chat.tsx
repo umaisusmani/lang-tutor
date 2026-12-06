@@ -323,6 +323,8 @@ export default function Chat({
                 {messages.length === 0 ? (
                   <ChatWelcome
                     level={level}
+                    remaining={remaining}
+                    signedIn={userEmail !== null}
                     starters={starters}
                     disabled={capped || busy}
                     persona={persona}
@@ -394,7 +396,6 @@ export default function Chat({
 
         <ToolsLauncher
           hideButton
-          dock
           onPutInChat={setInput}
           ref={toolsLauncherRef}
           messages={messages}

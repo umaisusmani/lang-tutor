@@ -157,6 +157,8 @@ test('the welcome screen spells out the CEFR level in plain language', () => {
   render(
     <ChatWelcome
       level="B1"
+      remaining={5}
+      signedIn={false}
       starters={[]}
       disabled={false}
       persona={FALLBACK_PERSONA}

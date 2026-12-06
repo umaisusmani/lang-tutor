@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { saveTimezone, signOut } from '@/app/auth/actions';
 import { Brand } from '@/app/components/brand';
 import { buttonClassName } from '@/app/components/button';
-import { Icon, type IconName } from '@/app/components/icon';
+import { Icon, type IconName } from '@/app/components/glyph';
 import { Select } from '@/app/components/select';
 import { useInstallPrompt } from '@/app/hooks/use-install-prompt';
 import type { RevealOrigin } from '@/app/hooks/use-theme';

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Button } from '@/app/components/button';
 import { EmptyState } from '@/app/components/empty-state';
 import { Field, inputClassName } from '@/app/components/field';
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 import { Modal } from '@/app/components/modal';
 import { Pill } from '@/app/components/pill';
 import { Select } from '@/app/components/select';

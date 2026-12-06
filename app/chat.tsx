@@ -14,7 +14,7 @@ import {
 import { InstallBanner } from '@/app/components/install-banner';
 import { ToolsLauncher, type ToolsLauncherHandle } from '@/app/components/tools-launcher';
 import { useConfirm } from '@/app/components/confirm-modal';
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 import { ChatBar } from '@/app/components/chat-bar';
 import { BottomNav, SiteHeader } from '@/app/components/site-header';
 import { createNoteCategoryAction, saveGrammarNoteAction, saveVocabAction } from '@/app/vocab/actions';

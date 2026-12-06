@@ -15,7 +15,7 @@ import {
 import { Brand } from '@/app/components/brand';
 import { Button, buttonClassName } from '@/app/components/button';
 import { Field, inputClassName } from '@/app/components/field';
-import { GoogleMark, Icon } from '@/app/components/icon';
+import { GoogleMark, Icon } from '@/app/components/glyph';
 import { PasswordInput } from '@/app/components/password-input';
 import { PersonaAvatar } from '@/app/components/persona-avatar';
 import { FALLBACK_PERSONA } from '@/lib/personas';

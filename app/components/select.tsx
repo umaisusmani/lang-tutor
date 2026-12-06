@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 
 type SelectProps = {
   value: string;

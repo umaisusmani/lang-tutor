@@ -5,7 +5,7 @@ import { useId, useState, useSyncExternalStore } from 'react';
 import { useConfirm } from '@/app/components/confirm-modal';
 import { Button } from '@/app/components/button';
 import { inputClassName } from '@/app/components/field';
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 import { Chip } from '@/app/components/pill';
 import { Select } from '@/app/components/select';
 import { notifyError } from '@/app/components/toaster';

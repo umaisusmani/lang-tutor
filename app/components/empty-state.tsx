@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Icon, type IconName } from '@/app/components/icon';
+import { Icon, type IconName } from '@/app/components/glyph';
 
 /**
  * What a list shows when it has nothing yet. An empty list is the moment the

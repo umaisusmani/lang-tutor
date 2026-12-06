@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 
 import { getSignInMethods } from '@/app/auth/actions';
 import { buttonClassName } from '@/app/components/button';
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 import { PageHeader } from '@/app/components/page-header';
 import { PageTitle } from '@/app/components/page-title';
 import { DeleteAccountSection, PasswordSection, SettingsSection, SignInMethods } from '@/app/settings/settings-forms';

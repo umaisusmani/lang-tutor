@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/app/components/button';
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 import { activeLanguage } from '@/lib/languages';
 import { useInstallPrompt } from '@/app/hooks/use-install-prompt';
 

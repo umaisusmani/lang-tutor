@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 
 import { Button } from '@/app/components/button';
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 import { GlossedText } from '@/app/components/glossed-text';
 import { Chip } from '@/app/components/pill';
 import { PersonaAvatar } from '@/app/components/persona-avatar';

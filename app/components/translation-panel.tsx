@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/app/components/button';
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 
 /**
  * The button that opens a TranslationPanel. Labeled "Translation": that is the

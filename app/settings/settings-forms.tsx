@@ -5,7 +5,7 @@ import { useActionState, useState } from 'react';
 import { changePassword, deleteAccount, type AuthState } from '@/app/auth/actions';
 import { Button } from '@/app/components/button';
 import { Field, inputClassName } from '@/app/components/field';
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 import { PasswordInput } from '@/app/components/password-input';
 import { Chip } from '@/app/components/pill';
 

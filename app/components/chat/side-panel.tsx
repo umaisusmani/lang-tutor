@@ -12,7 +12,7 @@ import { TranslationWords } from '@/app/components/chat/translation-words';
 import { TranslatableResult } from '@/app/components/chat/translatable-result';
 import { isQuotaStatus, quotaFromResponse, type QuotaStatus } from '@/lib/quota';
 import type { LangTutorUIMessage } from '@/lib/chat-types';
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 import { tidyAnswer } from '@/lib/ask-text';
 import type { WordGloss } from '@/lib/gloss';
 import type { CefrLevel } from '@/lib/prompts';

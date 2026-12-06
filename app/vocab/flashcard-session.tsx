@@ -4,7 +4,7 @@ import { activeLanguage } from '@/lib/languages';
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/app/components/button';
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 import { gradeCardAction, undoReviewAction, type DiscoverCard as DiscoverWord, type SessionCard } from '@/app/vocab/actions';
 import { DiscoverCard, useDiscoverMeanings } from '@/app/vocab/discover-card';
 import type { ReviewSummary } from '@/lib/review-session';

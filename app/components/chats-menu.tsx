@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { buttonClassName } from '@/app/components/button';
 import { useConfirm } from '@/app/components/confirm-modal';
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 import { notifyError } from '@/app/components/toaster';
 import { deleteConversationAction } from '@/app/conversations/actions';
 import type { Conversation } from '@/lib/types/db';

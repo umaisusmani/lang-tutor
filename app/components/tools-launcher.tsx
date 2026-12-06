@@ -2,7 +2,7 @@
 
 import { useImperativeHandle, useState, type Ref } from 'react';
 
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 import { ChatSidePanel } from '@/app/components/chat/side-panel';
 import type { LangTutorUIMessage } from '@/lib/chat-types';
 import type { WordGloss } from '@/lib/gloss';

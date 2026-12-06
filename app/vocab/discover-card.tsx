@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 import { Button } from '@/app/components/button';
 import { addStarterWordAction, previewStarterWordsAction, type DiscoverCard as DiscoverWord } from '@/app/vocab/actions';
 

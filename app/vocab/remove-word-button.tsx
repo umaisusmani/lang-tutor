@@ -1,6 +1,6 @@
 'use client';
 
-import { Icon } from '@/app/components/icon';
+import { Icon } from '@/app/components/glyph';
 import { useTransition } from 'react';
 
 import { useConfirm } from '@/app/components/confirm-modal';

@@ -10,6 +10,7 @@ export function PasswordInput({
   required,
   minLength,
   maxLength,
+  invalid,
   className,
 }: {
   id: string;
@@ -18,6 +19,7 @@ export function PasswordInput({
   required?: boolean;
   minLength?: number;
   maxLength?: number;
+  invalid?: boolean;
   className: string;
 }) {
   const [shown, setShown] = useState(false);
@@ -31,13 +33,14 @@ export function PasswordInput({
         minLength={minLength}
         maxLength={maxLength}
         autoComplete={autoComplete}
+        aria-invalid={invalid || undefined}
         className={`${className} pr-16`}
       />
       <button
         type="button"
         onClick={() => setShown((v) => !v)}
         aria-label={shown ? 'Hide password' : 'Show password'}
-        className="text-ink-2 hover:text-ink absolute inset-y-0 right-3 min-h-11 min-w-11 cursor-pointer font-mono text-[11px] font-bold tracking-[0.04em] uppercase"
+        className="text-ink-2 hover:text-ink absolute inset-y-0 right-1 min-h-11 min-w-11 cursor-pointer px-2 text-sm font-semibold"
       >
         {shown ? 'Hide' : 'Show'}
       </button>

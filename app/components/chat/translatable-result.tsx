@@ -145,7 +145,7 @@ function Result({ text, initialUnits, canSave, isSaved, onSaveWord, onRemaining,
                 type="button"
                 aria-expanded={open}
                 onClick={() => activate(index)}
-                className={`cursor-pointer border-b-2 border-dashed text-left ${open ? 'border-accent-ink' : 'border-accent-ink/40 hover:border-accent-ink focus:border-accent-ink'}`}
+                className={`cursor-pointer border-b border-dashed text-left ${open ? 'border-accent-ink' : 'border-accent-ink/40 hover:border-accent-ink focus:border-accent-ink'}`}
               >
                 {token}
               </button>
@@ -177,7 +177,7 @@ function Result({ text, initialUnits, canSave, isSaved, onSaveWord, onRemaining,
                 type="button"
                 aria-expanded={open}
                 onClick={() => activate(index + offset)}
-                className={`cursor-pointer border-b-2 border-dashed text-left ${open ? 'border-accent-ink' : 'border-accent-ink/40 hover:border-accent-ink focus:border-accent-ink'}`}
+                className={`cursor-pointer border-b border-dashed text-left ${open ? 'border-accent-ink' : 'border-accent-ink/40 hover:border-accent-ink focus:border-accent-ink'}`}
               >
                 {part}
               </button>
@@ -189,7 +189,7 @@ function Result({ text, initialUnits, canSave, isSaved, onSaveWord, onRemaining,
         <WordPopover
           anchorRef={previewAnchorRef}
           preferAbove
-          className="bg-ink text-paper pointer-events-none z-[100] rounded-[7px] px-[9px] py-[3px] font-mono text-xs font-normal whitespace-nowrap"
+          className="bg-ink text-paper pointer-events-none z-[100] rounded-[7px] px-[9px] py-[3px] text-xs font-normal whitespace-nowrap"
         >
           {previewUnit.lemmaTranslation}
         </WordPopover>
@@ -200,16 +200,16 @@ function Result({ text, initialUnits, canSave, isSaved, onSaveWord, onRemaining,
           popoverRef={popoverRef}
           role="dialog"
           aria-label={selectedUnit ? `${selectedUnit.word}: ${selectedUnit.lemmaTranslation}` : `Looking up ${tokens[openIndex]}`}
-          className="border-line bg-panel text-ink z-[100] flex w-max max-w-[min(240px,calc(100vw-16px))] animate-[fade-rise_140ms_ease-out] flex-col gap-1.5 rounded-xl border-2 px-3 py-2.5 text-left text-sm leading-snug shadow-[3px_3px_0_var(--line)]"
+          className="border-hair bg-panel text-ink z-[100] flex w-max max-w-[min(240px,calc(100vw-16px))] animate-[fade-rise_140ms_ease-out] flex-col gap-1.5 rounded-lg border px-3 py-2.5 text-left text-sm leading-snug shadow-float"
         >
           {selectedUnit ? (
             <>
               <span className="flex items-baseline gap-2">
                 <span className="font-semibold">{selectedUnit.word}</span>
-                <span className="text-ink-2 font-mono text-[11px]">{selectedUnit.lemmaTranslation}</span>
+                <span className="text-ink-2 text-xs">{selectedUnit.lemmaTranslation}</span>
               </span>
               {selectedUnit.lemma && lowercaseTargetText(selectedUnit.lemma) !== lowercaseTargetText(selectedUnit.word) && (
-                <span className="text-ink-3 font-mono text-[10.5px]">
+                <span className="text-ink-3 text-xs">
                   dictionary form: <span className="text-ink font-semibold">{selectedUnit.lemma}</span>
                 </span>
               )}
@@ -221,7 +221,7 @@ function Result({ text, initialUnits, canSave, isSaved, onSaveWord, onRemaining,
                 onClick={() => onSaveWord(selectedUnit, 'new_word', text)}
                 className="self-start"
               >
-                {!canSave ? 'sign in' : isSaved(selectedUnit.lemma) ? '✓ saved' : '+ save'}
+                {!canSave ? 'Sign in to save' : isSaved(selectedUnit.lemma) ? 'Saved' : 'Save'}
               </Pill>
             </>
           ) : status === 'error' ? (
@@ -230,7 +230,7 @@ function Result({ text, initialUnits, canSave, isSaved, onSaveWord, onRemaining,
               <Pill hitArea onClick={() => void lookUp()} className="self-start">try again</Pill>
             </>
           ) : (
-            <span aria-live="polite" className="text-ink-3 font-mono text-[10px]">looking up…</span>
+            <span aria-live="polite" className="text-ink-3 text-xs">looking up…</span>
           )}
         </WordPopover>
       )}

@@ -12,7 +12,7 @@ test('chip keeps its tap area, forwards its ref, and can submit a form', () => {
   expect(ref.current).toBe(button);
   expect(button).toHaveClass('min-h-11');
   expect(button).toHaveClass('group/pill');
-  expect(button.firstElementChild).toHaveClass('group-hover/pill:bg-yellow');
+  expect(button.firstElementChild).toHaveClass('group-hover/pill:bg-soft');
   fireEvent.click(button);
   expect(onSubmit).toHaveBeenCalledOnce();
 });

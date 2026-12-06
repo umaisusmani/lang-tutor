@@ -7,18 +7,16 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 
 import { Button } from '@/app/components/button';
+import { Icon } from '@/app/components/icon';
 import { GlossedText } from '@/app/components/glossed-text';
-import { RichEditor } from '@/app/notes/rich-editor';
-import { Pill } from '@/app/components/pill';
+import { Chip } from '@/app/components/pill';
 import { PersonaAvatar } from '@/app/components/persona-avatar';
 import { notifyError } from '@/app/components/toaster';
 import { TranslateButton, TranslationPanel } from '@/app/components/translation-panel';
 import type { LangTutorUIMessage } from '@/lib/chat-types';
 import type { Starter } from '@/lib/constants';
 import { hasCorrectionCard } from '@/lib/correction-card';
-import { lowercaseTargetText } from '@/lib/language-case';
-import { isNoteWithinLimits, noteHtmlToPlainText, noteTextToHtml } from '@/lib/sanitize-note-html';
-import type { NoteCategory } from '@/lib/types/db';
+import { noteTextToHtml } from '@/lib/sanitize-note-html';
 import type { ExplainKind } from '@/lib/explain';
 import type { WordGloss } from '@/lib/gloss';
 import { MISTAKE_TYPES } from '@/lib/mistake-types';
@@ -94,66 +92,72 @@ function messageText(message: LangTutorUIMessage, separator = '\n'): string {
     .join(separator);
 }
 
+/** What the tutor's reply carries about the learner's previous sentence. */
+function correctionMeta(reply: LangTutorUIMessage) {
+  const part = reply.parts.find(
+    (candidate): candidate is Extract<typeof candidate, { type: 'data-correction' }> => candidate.type === 'data-correction',
+  );
+  return {
+    part,
+    correction: part && hasCorrectionCard(part.data) ? part.data : undefined,
+    failed: reply.parts.some((candidate) => candidate.type === 'data-correctionCheck' && candidate.data.status === 'failed'),
+    dbIds: reply.parts.find((candidate) => candidate.type === 'data-messageIds')?.data,
+    storedExplanations: reply.parts.find((candidate) => candidate.type === 'data-explanations')?.data,
+  };
+}
+
 export function ChatWelcome({
   level,
-  remaining,
-  signedIn,
   starters,
   disabled,
   persona,
   onSend,
 }: {
   level: CefrLevel;
-  remaining: number | null;
-  signedIn: boolean;
   starters: Starter[];
   disabled: boolean;
   persona: PersonaProfile;
   onSend: (text: string) => void;
 }) {
+  const heading = activeLanguage.chatWelcomeHeading;
   return (
-    <main className="flex min-h-full flex-col justify-start gap-[26px] py-6 md:justify-center md:py-10">
-      <div className="flex flex-col gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <PersonaAvatar persona={persona} size={48} />
-          <div className="flex flex-col">
-            <span className="font-display text-[22px] tracking-[0.04em]">{persona.name}</span>
-            <span className="text-ink-3 font-mono text-[11px]">
-              {[persona.age, persona.city].filter((value) => value != null).join(' · ')}
-            </span>
-          </div>
+    <main className="flex min-h-full flex-col justify-end gap-6 px-4 pt-6 pb-4">
+      {/* The tutor speaks first, like any other message in the thread; there is
+          no poster headline. The persona's name already sits in the bar above. */}
+      <div className="flex max-w-[92%] items-start gap-3">
+        <PersonaAvatar persona={persona} size={32} className="mt-[3px]" />
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="text-ink text-xl leading-[1.6]">
+            {heading.beforeAccent}<span className="text-accent">{heading.accent}</span>{heading.afterAccent}
+          </p>
+          <p className="text-ink-2 max-w-[52ch] text-base">
+            Chat with {persona.name} in {activeLanguage.name}, however rough. Don&apos;t know a word? Write it
+            in English and you&apos;ll see how to say it in {activeLanguage.name}.
+          </p>
+          <p className="text-ink-2 text-sm">Level {level} ({CEFR_LEVEL_NAMES[level]})</p>
         </div>
-        <span className="font-display text-ink-3 text-[13px] tracking-[0.12em] uppercase">
-          level {level} ({CEFR_LEVEL_NAMES[level]})
-          {remaining !== null && ` · ${remaining} ${signedIn ? 'messages left' : 'free messages'}`}
-        </span>
-        <h1 className="font-display text-[52px] leading-none font-black tracking-[0.02em]">
-          {activeLanguage.chatWelcomeHeading.beforeAccent}<span className="text-accent">{activeLanguage.chatWelcomeHeading.accent}</span>{activeLanguage.chatWelcomeHeading.afterAccent}
-        </h1>
-        <p className="text-ink-2 max-w-[52ch] text-base leading-relaxed">
-          Chat with {persona.name} in {activeLanguage.name}, however rough. Don&apos;t know a word? Just write it
-          in English and you&apos;ll see how to say it in {activeLanguage.name}. Every reply comes with a
-          translation, and a correction when something&apos;s off.
-        </p>
       </div>
 
-      <div className="flex flex-col gap-2.5">
-        <span className="text-ink-3 font-mono text-[10px] tracking-[0.08em] uppercase">
-          or start with
-        </span>
-        {starters.map(([target, en]) => (
-          <button
-            key={target}
-            type="button"
-            disabled={disabled}
-            onClick={() => onSend(target)}
-            className="border-line bg-panel hover:shadow-[3px_3px_0_var(--line)] flex cursor-pointer flex-col gap-[3px] rounded-[14px] border-2 px-4 py-3.5 text-left transition-transform hover:-translate-x-px hover:-translate-y-px"
-          >
-            <span className="text-ink text-[17px]">{target}</span>
-            <span className="text-ink-3 font-mono text-[11px]">{en}</span>
-          </button>
-        ))}
-      </div>
+      {starters.length > 0 && (
+        <div className="flex flex-col gap-2 pl-11">
+          <span className="text-ink-2 text-sm font-semibold">Or start with</span>
+          <div className="flex flex-wrap gap-2">
+            {starters.map(([target, en]) => (
+              <button
+                key={target}
+                type="button"
+                disabled={disabled}
+                onClick={() => onSend(target)}
+                title={en}
+                className="border-control bg-panel hover:bg-soft flex min-h-11 cursor-pointer flex-col items-start justify-center rounded-lg border px-3.5 py-1.5 text-left transition-colors disabled:cursor-default disabled:opacity-50"
+              >
+                <span className="text-ink text-base">{target}</span>
+                <span className="text-ink-2 text-sm">{en}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </main>
   );
 }
@@ -171,7 +175,6 @@ type ChatThreadProps = {
   onTogglePanel: (key: string) => void;
   onSaveWord: (entry: WordGloss[number], source: VocabSource, sourceText: string) => void;
   onSaveGrammarNote: (note: string, exampleSentence: string, category: string) => Promise<{ ok: boolean }>;
-  noteCategories?: NoteCategory[];
   onExplain: (key: string, request: ExplanationRequest) => void;
 };
 
@@ -188,13 +191,12 @@ export function ChatThread({
   onTogglePanel,
   onSaveWord,
   onSaveGrammarNote,
-  noteCategories = [],
   onExplain,
 }: ChatThreadProps) {
   const busy = status === 'submitted' || status === 'streaming';
 
   return (
-    <main className="flex min-h-full flex-col gap-[34px] px-2 pt-[22px] pb-7">
+    <main className="flex min-h-full flex-col gap-8 px-4 pt-6 pb-6">
       <p className="sr-only" role="status">
         {busy ? 'The tutor is replying.' : messages.length > 0 ? 'Reply complete.' : ''}
       </p>
@@ -203,50 +205,77 @@ export function ChatThread({
         const rateLimited = message.parts.find((part) => part.type === 'data-rateLimited')?.data;
 
         if (rateLimited) {
-          return <p key={message.id} className="text-ink-3 text-sm" role="status">This message was not sent.</p>;
+          return <p key={message.id} className="text-ink-2 text-sm" role="status">This message was not sent.</p>;
         }
 
         if (message.role === 'user') {
+          // The correction belongs to the learner's own sentence, so it sits
+          // directly under it. It arrives on the tutor's reply (the next message),
+          // so read it from there.
+          const reply = messages[messageIndex + 1]?.role === 'assistant' ? messages[messageIndex + 1] : undefined;
+          const meta = reply ? correctionMeta(reply) : undefined;
+          const replyInFlight = busy && (reply ? messageIndex + 1 === messages.length - 1 : messageIndex === messages.length - 1);
+          const checking = replyInFlight && !meta?.part && !meta?.failed && text.trim() !== '';
+          const checkedClean = !!meta?.part && !meta.part.data.hasMistake && !meta.part.data.usedEnglish;
+          const correctionKey = reply ? `${reply.id}-corr` : '';
+          const correction = meta?.correction;
           return (
-            <div key={message.id} className="flex justify-end">
-              <div className="border-line bg-accent text-on-accent max-w-[82%] animate-[fade-from-right_180ms_ease-out] rounded-[18px_18px_5px_18px] border-2 px-4 py-[11px] text-[17px] leading-[1.45] break-words whitespace-pre-wrap shadow-[3px_3px_0_var(--line)]">
+            <div key={message.id} className="flex flex-col items-end gap-2">
+              <div className="bg-accent text-on-accent max-w-[82%] animate-[fade-from-right_180ms_ease-out] rounded-[12px_12px_4px_12px] px-4 py-2.5 text-lg leading-[1.45] break-words whitespace-pre-wrap">
                 {text}
               </div>
+              {checking && (
+                <span className="text-ink-2 animate-[fade-rise_240ms_ease-out] text-sm">
+                  Checking your {activeLanguage.name}…
+                </span>
+              )}
+              {checkedClean && (
+                <span className="text-ink-2 flex animate-[fade-rise_240ms_ease-out] items-center gap-1.5 text-sm">
+                  <Icon name="check" size={16} /> No corrections
+                </span>
+              )}
+              {meta?.failed && (
+                <span className="text-accent-ink text-sm">
+                  Couldn&apos;t check your {activeLanguage.name} this time.
+                </span>
+              )}
+              {correction?.correction && reply && (
+                <div className="w-full max-w-[34rem]">
+                  <CorrectionCard
+                    correction={correction}
+                    priorUserText={messageText(message, ' ')}
+                    translationOpen={openPanels[correctionKey] ?? false}
+                    explanation={explanations[correctionKey] ?? meta?.storedExplanations?.correction ?? undefined}
+                    explaining={explaining[correctionKey] ?? false}
+                    canSave={canSave}
+                    isSaved={isSaved}
+                    onToggleTranslation={() => onTogglePanel(correctionKey)}
+                    onSaveWord={onSaveWord}
+                    onSaveGrammarNote={onSaveGrammarNote}
+                    onExplain={() => onExplain(correctionKey, {
+                      kind: 'correction',
+                      messageId: meta?.dbIds?.user ?? null,
+                      text: correction.correction ?? '',
+                      original: messageText(message, ' '),
+                    })}
+                  />
+                </div>
+              )}
             </div>
           );
         }
 
         const replyGloss = message.parts.find((part) => part.type === 'data-gloss')?.data;
-        const correctionPart = message.parts.find(
-          (part): part is Extract<typeof part, { type: 'data-correction' }> =>
-            part.type === 'data-correction',
-        );
-        const correction =
-          correctionPart && hasCorrectionCard(correctionPart.data)
-            ? correctionPart.data
-            : undefined;
-        const correctionFailed = message.parts.some(
-          (part) => part.type === 'data-correctionCheck' && part.data.status === 'failed',
-        );
         const dbIds = message.parts.find((part) => part.type === 'data-messageIds')?.data;
         const storedExplanations = message.parts.find(
           (part) => part.type === 'data-explanations',
         )?.data;
-        const priorUserText = messageIndex > 0 ? messageText(messages[messageIndex - 1], ' ') : '';
         const replyKey = `${message.id}-reply`;
-        const correctionKey = `${message.id}-corr`;
         const replyOpen = openPanels[replyKey] ?? false;
-        const correctionOpen = openPanels[correctionKey] ?? false;
         const inFlight = busy && messageIndex === messages.length - 1;
         const textStreaming = message.parts.some(
           (part) => part.type === 'text' && part.state === 'streaming',
         );
-        const checking =
-          inFlight && !correctionPart && !correctionFailed && priorUserText.trim() !== '';
-        const checkedClean =
-          !!correctionPart &&
-          !correctionPart.data.hasMistake &&
-          !correctionPart.data.usedEnglish;
 
         return (
           <div key={message.id} className="flex max-w-[92%] animate-[fade-rise_180ms_ease-out] items-start gap-3">
@@ -255,7 +284,7 @@ export function ChatThread({
             <div className="flex min-w-0 flex-1 flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-start sm:gap-3">
-                  <div className="flex-1 text-[19px] leading-[1.6]">
+                  <div className="flex-1 text-xl leading-[1.6]">
                     <GlossedText
                       text={text}
                       words={replyGloss?.words}
@@ -305,44 +334,6 @@ export function ChatThread({
                   />
                 )}
               </div>
-
-              {checking && (
-                <span className="text-ink-3 animate-[fade-rise_240ms_ease-out] font-mono text-[10px] tracking-[0.06em]">
-                  checking your {activeLanguage.name}…
-                </span>
-              )}
-              {checkedClean && (
-                <span className="text-ink-3 animate-[fade-rise_240ms_ease-out] font-mono text-[10px] tracking-[0.06em]">
-                  ✓ no corrections
-                </span>
-              )}
-              {correctionFailed && (
-                <span className="font-mono text-[11px] text-red-600 dark:text-red-400">
-                  Couldn&apos;t check your {activeLanguage.name} this time.
-                </span>
-              )}
-
-              {correction?.correction && (
-                <CorrectionCard
-                  correction={correction}
-                  priorUserText={priorUserText}
-                  translationOpen={correctionOpen}
-                  explanation={explanations[correctionKey] ?? storedExplanations?.correction ?? undefined}
-                  explaining={explaining[correctionKey] ?? false}
-                  canSave={canSave}
-                  isSaved={isSaved}
-                  onToggleTranslation={() => onTogglePanel(correctionKey)}
-                  onSaveWord={onSaveWord}
-                  onSaveGrammarNote={onSaveGrammarNote}
-                  noteCategories={noteCategories}
-                  onExplain={() => onExplain(correctionKey, {
-                    kind: 'correction',
-                    messageId: dbIds?.user ?? null,
-                    text: correction.correction ?? '',
-                    original: priorUserText,
-                  })}
-                />
-              )}
             </div>
           </div>
         );
@@ -351,14 +342,14 @@ export function ChatThread({
       {status === 'submitted' && (
         <div className="flex max-w-[92%] items-start gap-3">
           <PersonaAvatar persona={persona} size={32} className="mt-[3px]" />
-          <div className="text-[19px] leading-[1.6]">
+          <div className="text-xl leading-[1.6]">
             <span className="bg-accent inline-block h-[18px] w-[9px] animate-[blink_1s_step-end_infinite] align-[-3px]" />
           </div>
         </div>
       )}
 
       {error && (
-        <p role="alert" className="font-mono text-[12.5px] text-red-600 dark:text-red-400">
+        <p role="alert" className="text-accent-ink text-sm">
           Something went wrong. Please try again.
         </p>
       )}
@@ -377,7 +368,6 @@ function CorrectionCard({
   onToggleTranslation,
   onSaveWord,
   onSaveGrammarNote,
-  noteCategories,
   onExplain,
 }: {
   correction: Correction;
@@ -390,38 +380,29 @@ function CorrectionCard({
   onToggleTranslation: () => void;
   onSaveWord: ChatThreadProps['onSaveWord'];
   onSaveGrammarNote: ChatThreadProps['onSaveGrammarNote'];
-  noteCategories: NoteCategory[];
   onExplain: () => void;
 }) {
   // Collapsed by default -- the summary line below already says enough to
   // not miss it, and opening every correction automatically was pushing the
   // composer off-screen on mobile after every single reply.
   const [open, setOpen] = useState(false);
-  const [editingNote, setEditingNote] = useState(false);
-  const [noteDraft, setNoteDraft] = useState(noteTextToHtml(correction.explanation ?? ''));
-  const [categoryDraft, setCategoryDraft] = useState(correction.mistakeType ? MISTAKE_TYPE_LABELS[correction.mistakeType] : '');
   const [savingNote, setSavingNote] = useState(false);
   const [noteSaved, setNoteSaved] = useState(false);
-  const [noteError, setNoteError] = useState(false);
-  const canSaveNote = Boolean(noteHtmlToPlainText(noteDraft).trim()) && isNoteWithinLimits(noteDraft);
+  // One tap saves the explanation as a note, filed under the mistake type;
+  // wording it differently is a job for the Notes page, not the thread.
   async function saveNote() {
-    if (savingNote || !canSaveNote) return;
+    if (savingNote || !correction.explanation) return;
     setSavingNote(true);
     let ok = false;
     try {
-      ({ ok } = await onSaveGrammarNote(noteDraft, correction.correction ?? '', categoryDraft));
+      const category = correction.mistakeType ? MISTAKE_TYPE_LABELS[correction.mistakeType] : '';
+      ({ ok } = await onSaveGrammarNote(noteTextToHtml(correction.explanation), correction.correction ?? '', category));
     } catch {
       // A rejected action is handled like an unsuccessful save.
     }
     setSavingNote(false);
-    if (ok) {
-      setNoteSaved(true);
-      setEditingNote(false);
-      setNoteError(false);
-    } else {
-      setNoteError(true);
-      notifyError("Couldn't save this note. Please try again.", 'save-grammar-note');
-    }
+    if (ok) setNoteSaved(true);
+    else notifyError("Couldn't save this note. Please try again.", 'save-grammar-note');
   }
   const corrected = correction.correction ?? '';
   const changed = changedWordIndices(priorUserText, corrected);
@@ -431,39 +412,37 @@ function CorrectionCard({
     : `${count} ${count === 1 ? 'word' : 'words'} ${correction.hasMistake ? 'fixed' : `in ${activeLanguage.name}`}`;
 
   return (
-    <div className="border-line bg-panel relative animate-[fade-rise_240ms_ease-out] rounded-[14px] border-2 px-4 shadow-[3px_3px_0_var(--line)]">
-      <span
-        className={`border-line text-on-bright font-display absolute -top-[11px] left-3.5 rounded-md border-2 px-2 py-px text-[13px] tracking-[0.1em] uppercase ${
-          correction.hasMistake ? 'bg-orange' : 'bg-yellow'
-        }`}
-      >
-        {correction.hasMistake
-          ? correction.mistakeType
-            ? MISTAKE_TYPE_LABELS[correction.mistakeType]
-            : 'grammar'
-          : `in ${activeLanguage.name}`}
-      </span>
+    <div className="border-hair bg-panel animate-[fade-rise_240ms_ease-out] rounded-lg border">
       <button
         type="button"
         aria-expanded={open}
         aria-label={open ? 'Hide correction' : 'Show correction'}
         onClick={() => setOpen((current) => !current)}
-        className="text-ink-3 hover:text-ink absolute top-0 right-0 z-10 flex min-h-11 min-w-11 cursor-pointer items-center justify-center text-base"
+        className="hover:bg-soft flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-lg px-4 text-left transition-colors"
       >
-        <span aria-hidden="true" className={`inline-block transition-transform duration-[160ms] ease-out ${open ? '' : '-rotate-90'}`}>▾</span>
+        <Icon name="check" size={18} className="text-ink-2 flex-none" />
+        <span className="text-ink text-sm font-semibold">{summary}</span>
+        <Chip tone={correction.hasMistake ? 'neutral' : 'mark'}>
+          {correction.hasMistake
+            ? correction.mistakeType
+              ? MISTAKE_TYPE_LABELS[correction.mistakeType]
+              : 'grammar'
+            : `in ${activeLanguage.name}`}
+        </Chip>
+        <Icon name="down" size={18} className={`text-ink-2 ml-auto flex-none transition-transform duration-[160ms] ease-out ${open ? '' : '-rotate-90'}`} />
       </button>
-      {!open && <div className="text-ink-2 flex min-h-11 animate-[fade-rise_160ms_ease-out] items-center pr-10 font-mono text-[11px]">{summary}</div>}
       <div className="gloss-panel" data-open={open} inert={!open}>
-        <div className="pt-[18px] pb-3.5">
+       <div>
+        <div className="px-4 pt-1 pb-4">
           {correction.hasMistake && (
-            <p className="text-ink-3 mb-2 font-mono text-[11px] leading-[1.6]">
+            <p className="text-ink-2 mb-2 text-sm">
               Nice try — here&apos;s one thing to adjust:{' '}
               {correction.mistakeType && MISTAKE_TYPE_HINTS[correction.mistakeType]}
             </p>
           )}
           <div className="flex flex-col items-start gap-2 pr-8 sm:flex-row sm:items-start sm:gap-3">
             <GlossedText
-              className="flex-1 text-[18px] leading-[1.6]"
+              className="flex-1 text-xl leading-[1.6]"
               text={corrected}
               words={correction.correctionGloss ?? undefined}
               highlight={changed}
@@ -491,34 +470,20 @@ function CorrectionCard({
           </div>
 
           <div className="mt-3 flex flex-wrap items-start gap-2">
-            <p className="text-explain-ink min-w-[180px] flex-1 font-mono text-[12.5px] leading-[1.6]">
+            <p className="text-explain-ink min-w-[180px] flex-1 text-base">
               {correction.explanation}
             </p>
-            {canSave && correction.explanation && !editingNote && (
-              noteSaved ? <span className="text-ink-3 font-mono text-[11px]">✓ saved as note</span>
-                : <Pill hitArea onClick={() => setEditingNote(true)}>+ save as note</Pill>
+            {canSave && correction.explanation && (
+              noteSaved ? <span role="status" className="text-ink-2 flex min-h-11 items-center gap-1.5 text-sm"><Icon name="check" size={16} /> Saved as note</span>
+                : (
+                  <Button type="button" variant="secondary" size="sm" disabled={savingNote} onClick={() => void saveNote()} className="min-h-11 gap-1.5">
+                    <Icon name="notes" size={16} /> {savingNote ? 'Saving…' : 'Save as note'}
+                  </Button>
+                )
             )}
           </div>
-          {canSave && correction.explanation && editingNote && !noteSaved && (
-            <div className="mt-2 flex flex-col gap-2">
-              <RichEditor label="Grammar note" value={noteDraft} onChange={setNoteDraft} />
-              <select aria-label="Category (optional)" value={noteCategories.find((category) =>
-                lowercaseTargetText(category.name) === lowercaseTargetText(categoryDraft))?.name ?? categoryDraft}
-                onChange={(event) => setCategoryDraft(event.target.value)}
-                className="border-hair bg-panel text-ink focus:border-line w-full rounded-xl border-2 px-3 py-2 text-sm outline-none">
-                <option value="">No category</option>
-                {categoryDraft && !noteCategories.some((category) => lowercaseTargetText(category.name) === lowercaseTargetText(categoryDraft)) &&
-                  <option value={categoryDraft}>{categoryDraft}</option>}
-                {noteCategories.map((category) => <option key={category.id} value={category.name}>{category.name}</option>)}
-              </select>
-              {noteError && <span role="alert" className="text-ink-2 text-sm">Couldn&apos;t save this note. Please try again.</span>}
-              <div className="flex gap-2">
-                <Pill hitArea disabled={savingNote || !canSaveNote} onClick={() => void saveNote()}>{savingNote ? 'saving…' : 'Save'}</Pill>
-                <Pill hitArea disabled={savingNote} onClick={() => { setEditingNote(false); setNoteError(false); }}>Cancel</Pill>
-              </div>
-            </div>
-          )}
         </div>
+       </div>
       </div>
     </div>
   );
@@ -530,6 +495,9 @@ export function ChatComposer({
   capped,
   hideInput = false,
   quotaNotice,
+  remaining = null,
+  messageCap = 0,
+  signedIn = false,
   onInputChange,
   onSend,
   onStop,
@@ -541,6 +509,10 @@ export function ChatComposer({
    * replaces the input row entirely, rather than sitting disabled above it. */
   hideInput?: boolean;
   quotaNotice: ReactNode;
+  /** Messages left today; shown quietly under the input, not in the header. */
+  remaining?: number | null;
+  messageCap?: number;
+  signedIn?: boolean;
   onInputChange: (value: string) => void;
   onSend: (text: string) => void;
   /** Lets the learner cancel a reply that's still being sent or streamed in,
@@ -548,46 +520,55 @@ export function ChatComposer({
    * disabled-while-busy behavior (e.g. a harness with no abort wired up). */
   onStop?: () => void;
 }) {
+  const stopping = busy && Boolean(onStop);
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
         onSend(input);
       }}
-      className="bg-paper sticky bottom-0 flex flex-col gap-3 pt-3 pb-6"
+      className="bg-paper sticky bottom-0 flex flex-col gap-2 px-4 pt-2 pb-3 sm:pb-5"
     >
       {quotaNotice}
       {!hideInput && (
         <>
-          <div className="bg-line h-0.5 opacity-50" />
-          <div className="flex items-center gap-2.5">
+          <div className="border-control bg-panel focus-within:border-ink focus-within:ring-mark flex items-center gap-2 rounded-lg border py-1.5 pr-1.5 pl-4 transition-colors focus-within:ring-3 has-[input:disabled]:opacity-60">
             <input
               value={input}
               onChange={(event) => onInputChange(event.currentTarget.value)}
               disabled={capped}
               aria-label={`Message in ${activeLanguage.name}`}
               placeholder={activeLanguage.composerPlaceholder}
-              className="border-line bg-panel text-ink placeholder:text-ink-3 shadow-[3px_3px_0_var(--line)] focus:shadow-[2px_2px_0_var(--line)] min-w-0 flex-1 rounded-full border-2 px-[18px] py-3 text-base outline-none transition-shadow duration-150 disabled:opacity-60 disabled:shadow-none"
+              className="text-ink placeholder:text-ink-3 min-h-9 min-w-0 flex-1 bg-transparent text-lg outline-none"
             />
-            {busy && onStop ? (
-              <Button
+            {/* Send and Stop are the same 44px square in the same place, so the
+                row never changes size mid-reply. */}
+            {stopping ? (
+              <button
                 type="button"
-                variant="dark"
                 onClick={onStop}
                 aria-label="Stop reply"
-                className="flex-none px-[22px] py-3 text-xl shadow-[3px_3px_0_var(--line)] transition-[transform,box-shadow,background-color,color] duration-120 ease-out hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_var(--line)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none"
+                className="bg-ink text-paper hover:bg-accent hover:text-on-accent flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-md transition-colors"
               >
-                ■
-              </Button>
+                <span aria-hidden="true" className="h-3.5 w-3.5 rounded-[2px] bg-current" />
+              </button>
             ) : (
-              <Button
-                variant="dark"
+              <button
                 type="submit"
+                aria-label={activeLanguage.sendButtonLabel}
                 disabled={busy || capped || !input.trim()}
-                className="flex-none px-[22px] py-3 text-xl shadow-[3px_3px_0_var(--line)] transition-[transform,box-shadow,background-color,color] duration-120 ease-out hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_var(--line)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none disabled:shadow-none"
+                className="bg-yellow text-on-bright hover:bg-yellow-hover flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-md transition-colors disabled:cursor-default disabled:opacity-40"
               >
-                {activeLanguage.sendButtonLabel}
-              </Button>
+                <Icon name="send" size={20} />
+              </button>
+            )}
+          </div>
+          <div className="text-ink-2 flex items-center justify-between gap-3 px-0.5 text-sm">
+            <span className="hidden sm:inline">Tap any word in a reply to translate or save it.</span>
+            {remaining !== null && messageCap > 0 && (
+              <span className="ml-auto">
+                {remaining} of {messageCap} {signedIn ? 'messages left today' : 'free messages left'}
+              </span>
             )}
           </div>
         </>

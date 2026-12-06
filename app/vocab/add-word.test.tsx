@@ -56,7 +56,7 @@ test('starter suggestions keep combobox navigation and saved labels', async () =
   const { input } = setup(new Set(['der bahnhof']));
   const list = await typeAndFind(input, 'bahn');
   expect(input).toHaveAttribute('aria-expanded', 'true');
-  expect(within(list).getByRole('option', { name: /der Bahnhof/ })).toHaveTextContent('✓ saved');
+  expect(within(list).getByRole('option', { name: /der Bahnhof/ })).toHaveTextContent('Saved');
   fireEvent.keyDown(input, { key: 'ArrowDown' });
   expect(input).toHaveAttribute('aria-activedescendant', expect.stringContaining('-1'));
   fireEvent.keyDown(input, { key: 'Enter' });
@@ -140,7 +140,7 @@ test('starter add appears after preview, then saves the edited meaning and reset
   await userEvent.setup().click(screen.getByRole('button', { name: 'Add word' }));
   await waitFor(() => expect(addStarter).toHaveBeenCalledWith('der Bahnhof', 'station'));
   expect(onAdded).toHaveBeenCalledTimes(1);
-  expect(screen.getByText('✓ der Bahnhof added')).toBeInTheDocument();
+  expect(screen.getByText('der Bahnhof added')).toBeInTheDocument();
   expect(screen.getByRole('combobox')).toHaveFocus();
   expect(screen.getByRole('combobox')).toHaveValue('');
 });
@@ -183,7 +183,7 @@ test('an already saved AI result is labelled and cannot be selected', async () =
   const { input } = setup(new Set(['die aubergine']));
   const list = await typeAndFind(input, 'aubergine');
   await userEvent.setup().click(within(list).getByRole('option', { name: 'Search more words · uses one daily translation' }));
-  const option = await screen.findByRole('option', { name: /die Aubergine.*eggplant.*saved/ });
+  const option = await screen.findByRole('option', { name: /die Aubergine.*eggplant.*Saved/ });
   expect(option).toHaveAttribute('aria-disabled', 'true');
   await userEvent.setup().click(option);
   expect(screen.getByRole('combobox')).toBeInTheDocument();

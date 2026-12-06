@@ -139,7 +139,7 @@ export function VocabBrowser({
     return <DiscoverWords words={discovery} onSkip={skipWord} onFinish={(added) => {
       setDiscovery(null);
       setSummary(null);
-      setNotice(added ? `${added} new ${added === 1 ? 'word' : 'words'} added to your vocabulary.` : 'Back to your vocabulary.');
+      setNotice(added ? `${added} new ${added === 1 ? 'word' : 'words'} added to your words.` : 'Back to your words.');
       router.refresh();
     }} />;
   }
@@ -149,7 +149,7 @@ export function VocabBrowser({
       <div className="flex items-start justify-between gap-3">
         {heading}
         <button type="button" aria-label="Add a word" onClick={() => setAddWordOpen(true)}
-          className={buttonClassName('primary', 'sm', 'h-10 w-10 !p-0 sm:w-auto sm:!px-4')}>
+          className={buttonClassName('primary', 'sm', 'h-11 w-11 !p-0 sm:w-auto sm:!px-4')}>
           <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M10 3v14M3 10h14" /></svg>
           <span className="hidden sm:inline">Add</span>
         </button>
@@ -159,7 +159,7 @@ export function VocabBrowser({
       </Modal>
       {(summary || notice) && (
         <div ref={noticeRef} tabIndex={-1} role="status"
-          className={`border-line rounded-2xl border-2 p-5 outline-none ${summary ? 'bg-panel text-ink' : 'bg-yellow text-on-bright'}`}>
+          className={`border-control rounded-md border p-5 outline-none ${summary ? 'bg-panel text-ink' : 'bg-yellow text-on-bright'}`}>
           {summary ? <>
             <h2 className="font-display text-2xl">{summaryMode === 'practice' ? 'Practice' : 'Review'} <span className="text-accent">{summary.complete ? 'complete' : 'ended'}</span></h2>
             <p className="mt-1">{summary.reviewed} {summary.reviewed === 1 ? 'word' : 'words'} reviewed and saved.</p>
@@ -172,17 +172,17 @@ export function VocabBrowser({
         </div>
       )}
       {entries.length === 0 ? (
-        <div className="border-hair bg-panel flex flex-col items-start gap-3 rounded-2xl border-2 p-6">
-          <h2 className="font-display text-2xl">Your vocabulary starts with one word</h2>
-          <p className="text-ink-2">In a chat, tap a {activeLanguage.name} word and choose + to save it here, or add one yourself.</p>
+        <div className="border-hair bg-panel flex flex-col items-start gap-3 rounded-lg border p-6">
+          <h2 className="font-display text-2xl">Your words start with one word</h2>
+          <p className="text-ink-2">In a chat, tap a {activeLanguage.name} word and choose Save to add it here, or add one yourself.</p>
           <div className="flex flex-wrap gap-3">
-            <Button variant="primary" href="/?c=new">Start a chat →</Button>
+            <Button variant="primary" href="/?c=new">Start a chat</Button>
             {hasStarterWords && <Button variant="secondary" type="button" disabled={starting !== null} onClick={() => void discover()}>{starting === 'discover' ? 'Loading…' : 'Discover words'}</Button>}
           </div>
         </div>
       ) : (
         <>
-          <div className="border-hair bg-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 p-4">
+          <div className="border-hair bg-panel flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4">
             <div>
               <p className="font-semibold">{dueCount ? `${dueCount} ${dueCount === 1 ? 'word' : 'words'} ready to review` : 'No words ready right now'}</p>
               <p className="text-ink-2 mt-1 max-w-[48ch] text-sm">One direction per word in each round. The other direction waits until another day.</p>

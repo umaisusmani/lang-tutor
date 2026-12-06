@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/app/components/icon';
 import { useTransition } from 'react';
 
 import { useConfirm } from '@/app/components/confirm-modal';
@@ -51,11 +52,9 @@ export function RemoveWordButton({ entryId, lemma }: { entryId: string; lemma: s
       disabled={pending}
       aria-label={`Remove ${lemma}`}
       title="Remove"
-      className="text-ink-3 enabled:hover:text-orange focus-visible:text-ink hover:bg-soft focus-visible:bg-soft flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent shadow-none transition-colors disabled:cursor-default disabled:opacity-50"
+      className="text-ink-2 enabled:hover:text-accent-ink hover:bg-soft flex h-11 w-11 cursor-pointer items-center justify-center rounded-md transition-colors disabled:cursor-default disabled:opacity-50"
     >
-      <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M2.5 4.5h11M6 4.5v-2h4v2m-6.5 0 .6 9h7.8l.6-9M6.5 7v4M9.5 7v4" />
-      </svg>
+      <Icon name="trash" size={18} />
     </button>
   );
 }

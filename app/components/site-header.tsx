@@ -1,173 +1,157 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
 import { saveTimezone, signOut } from '@/app/auth/actions';
 import { Brand } from '@/app/components/brand';
-import { useConfirm } from '@/app/components/confirm-modal';
-import { InstallBanner } from '@/app/components/install-banner';
-import { WARNING_AT, useResetLabel } from '@/app/components/quota-banner';
-import { pillClassName } from '@/app/components/pill';
+import { buttonClassName } from '@/app/components/button';
+import { Icon, type IconName } from '@/app/components/icon';
 import { Select } from '@/app/components/select';
-import { notifyError } from '@/app/components/toaster';
-import { deleteConversationAction } from '@/app/conversations/actions';
+import { useInstallPrompt } from '@/app/hooks/use-install-prompt';
+import type { RevealOrigin } from '@/app/hooks/use-theme';
 import { CEFR_LEVELS, isCefrLevel, type CefrLevel } from '@/lib/prompts';
-import type { Conversation } from '@/lib/types/db';
 
-function tabClassName(active: boolean, desktop = false) {
-  return `relative flex min-h-11 items-center font-mono text-xs font-semibold no-underline ${active ? 'text-ink' : 'text-ink-2'} ${desktop ? 'hover:text-ink' : ''}`;
-}
+export type AppPage = 'chat' | 'vocab' | 'notes';
 
-function TabUnderline({ active }: { active: boolean }) {
-  return active && <span aria-hidden="true" className="bg-yellow absolute right-0 bottom-0 left-0 h-1 rounded-full" />;
-}
+const TABS: { page: AppPage; href: string; label: string; icon: IconName }[] = [
+  { page: 'chat', href: '/', label: 'Chat', icon: 'chat' },
+  { page: 'vocab', href: '/vocab', label: 'Words', icon: 'words' },
+  { page: 'notes', href: '/notes', label: 'Notes', icon: 'notes' },
+];
 
-function ConversationList({ conversations, conversationId, deletingId, onClose, onDelete }: {
-  conversations: Conversation[];
-  conversationId: string | null;
-  deletingId: string | null;
-  onClose: () => void;
-  onDelete: (chat: Conversation) => void;
-}) {
+function DueBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
   return (
-    <>
-      <Link
-        href="/?c=new"
-        onClick={onClose}
-        className={`flex min-h-11 items-center rounded-lg px-2.5 py-2 font-mono text-[11px] no-underline ${
-          conversationId === null ? 'bg-yellow text-on-bright' : 'text-ink hover:bg-soft'
-        }`}
-      >
-        + new chat
-      </Link>
-      {conversations.length > 0 && <div className="bg-hair my-1.5 h-px" />}
-      <div className="flex max-h-[280px] flex-col overflow-y-auto">
-        {conversations.map((chat) => {
-          const current = chat.id === conversationId;
-          return (
-            <div
-              key={chat.id}
-              className={`group flex items-center rounded-lg ${
-                current ? 'bg-yellow text-on-bright' : 'hover:bg-soft'
-              } ${deletingId === chat.id ? 'pointer-events-none opacity-50' : ''}`}
-            >
-              <Link
-                href={`/?c=${chat.id}`}
-                onClick={onClose}
-                className={`flex min-h-11 min-w-0 flex-1 items-center truncate px-2.5 py-2 text-[13px] no-underline ${
-                  current ? 'font-semibold' : 'text-ink-2 group-hover:text-ink'
-                }`}
-                aria-current={current ? 'page' : undefined}
-              >
-                {chat.title ?? 'Untitled'}
-              </Link>
-              <button
-                type="button"
-                onClick={() => onDelete(chat)}
-                aria-label={`Delete chat: ${chat.title ?? 'Untitled'}`}
-                title="Delete chat"
-                className="mr-1 flex h-6 min-h-11 w-6 min-w-11 flex-none cursor-pointer items-center justify-center rounded-md text-[15px] leading-none opacity-70 transition-opacity hover:bg-black/10 hover:opacity-100 sm:min-h-0 sm:min-w-0 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
-              >
-                ×
-              </button>
-            </div>
-          );
-        })}
-      </div>
-    </>
+    <span
+      className="bg-yellow text-on-bright inline-flex min-w-5 items-center justify-center rounded-full px-1.5 text-xs leading-5 font-bold"
+      aria-label={`${count} words ready to review`}
+    >
+      {count > 99 ? '99+' : count}
+    </span>
   );
 }
 
-function AccountContent({ userEmail, userName, theme, onThemeToggle }: {
+const THEME_CHOICES: { value: 'light' | 'dark' | null; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: null, label: 'Auto' },
+];
+
+const menuItemClass = 'text-ink hover:bg-soft flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm font-medium no-underline';
+
+function AccountContent({ userEmail, userName, theme, onThemeChange, install, onNavigate }: {
   userEmail: string;
   userName: string | null;
   theme?: 'light' | 'dark' | null;
-  onThemeToggle?: () => void;
+  onThemeChange?: (next: 'light' | 'dark' | null, origin?: RevealOrigin) => void;
+  install: { canInstall: boolean; install: () => Promise<void> };
+  onNavigate: () => void;
 }) {
   return (
     <>
       <div className="flex flex-col gap-0.5 px-2.5 py-2">
-        <span className="truncate text-[13px] font-bold">{userName ?? userEmail}</span>
-        <span className="text-ink-3 truncate font-mono text-[10px]">{userEmail}</span>
+        <span className="text-ink truncate text-sm font-semibold">{userName ?? userEmail}</span>
+        {userName && <span className="text-ink-2 truncate text-sm">{userEmail}</span>}
       </div>
       <div className="bg-hair my-1 h-px" />
-      <button
-        type="button"
-        aria-label="Toggle color theme"
-        onClick={() => onThemeToggle?.()}
-        className="text-ink hover:bg-soft flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] font-medium"
-      >
-        <span>theme</span>
-        <span className="flex items-center gap-2">
-          <span className="font-mono text-[10px] text-ink-2">{theme === 'dark' ? 'dark' : 'light'}</span>
-          <span
-            aria-hidden
-            className={`relative inline-flex h-5 w-8 items-center rounded-full border-2 transition-colors ${
-              theme === 'dark' ? 'bg-ink border-ink' : 'bg-soft border-line'
-            }`}
-          >
-            <span
-              aria-hidden
-              className={`h-3.5 w-3.5 rounded-full bg-paper shadow-sm transition-transform ${
-                theme === 'dark' ? 'translate-x-3.5' : 'translate-x-0.5'
-              }`}
-            />
-          </span>
-        </span>
-      </button>
+      <Link href="/settings" onClick={onNavigate} className={menuItemClass}>
+        <Icon name="sliders" size={18} className="text-ink-2" />
+        Settings
+      </Link>
+      <Link href="/settings#password" onClick={onNavigate} className={menuItemClass}>
+        <Icon name="lock" size={18} className="text-ink-2" />
+        Change password
+      </Link>
+      <div role="radiogroup" aria-label="Theme" className="flex items-center gap-2.5 px-2.5 py-1.5">
+        <Icon name="moon" size={18} className="text-ink-2" />
+        <span aria-hidden className="text-ink flex-none text-sm font-medium">Theme</span>
+        <div className="border-control ml-auto flex overflow-hidden rounded-md border">
+          {THEME_CHOICES.map(({ value, label }) => {
+            const checked = theme === value || (theme === undefined && value === null);
+            return (
+              <button
+                key={label}
+                type="button"
+                role="radio"
+                aria-checked={checked}
+                tabIndex={checked ? 0 : -1}
+                onKeyDown={(event) => {
+                  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft' && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+                  event.preventDefault();
+                  const index = THEME_CHOICES.findIndex((choice) => choice.label === label);
+                  const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+                  const next = THEME_CHOICES[(index + step + THEME_CHOICES.length) % THEME_CHOICES.length];
+                  onThemeChange?.(next.value);
+                  const radios = event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]');
+                  radios?.[THEME_CHOICES.indexOf(next)]?.focus();
+                }}
+                onClick={(event) => {
+                  // Centre of the control, not the pointer: a keyboard click reports (0, 0).
+                  const box = event.currentTarget.getBoundingClientRect();
+                  onThemeChange?.(value, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
+                }}
+                className={`min-h-11 min-w-11 cursor-pointer px-2.5 text-sm font-semibold transition-colors ${
+                  checked ? 'bg-ink text-paper' : 'text-ink-2 hover:bg-soft hover:text-ink'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      {install.canInstall && (
+        <button type="button" onClick={() => { void install.install(); onNavigate(); }} className={menuItemClass}>
+          <Icon name="download" size={18} className="text-ink-2" />
+          Install app
+        </button>
+      )}
       <form action={signOut}>
-        <button
-          type="submit"
-          className="text-ink hover:bg-soft min-h-11 w-full cursor-pointer rounded-lg px-2.5 py-2 text-left font-mono text-[11px]"
-        >
-          sign out
+        <button type="submit" className={menuItemClass}>
+          <Icon name="out" size={18} className="text-ink-2" />
+          Sign out
         </button>
       </form>
     </>
   );
 }
 
+/**
+ * The global bar, identical on Chat, Words and Notes: logo, three tabs, level,
+ * Tools and the account menu. On a phone the tabs move to the bottom bar
+ * (BottomNav) where a thumb reaches them, and this bar keeps only what is
+ * needed at a glance. Chat-only controls (history, new chat) live on the chat's
+ * own sub-bar, not here.
+ */
 export function SiteHeader({
   level,
   onLevelChange,
   userEmail,
   userName,
-  conversations,
-  conversationId,
-  remaining,
-  messageCap,
-  resetsAt,
   theme,
-  onThemeToggle,
+  onThemeChange,
   activePage = 'chat',
   dueCount = 0,
+  onOpenTools,
 }: {
   level: CefrLevel;
   onLevelChange: (next: CefrLevel) => void;
   userEmail: string | null;
   userName: string | null;
-  conversations: Conversation[];
-  conversationId: string | null;
-  remaining: number | null;
-  messageCap: number;
-  resetsAt?: string;
   theme?: 'light' | 'dark' | null;
-  onThemeToggle?: () => void;
-  activePage?: 'chat' | 'vocab' | 'notes';
-  /** Cards waiting in the review queue; the badge on the vocab link. */
+  onThemeChange?: (next: 'light' | 'dark' | null, origin?: RevealOrigin) => void;
+  /** Which tab is current; null on pages that aren't one of the three (Settings). */
+  activePage?: AppPage | null;
+  /** Cards waiting in the review queue; the badge on the Words tab. */
   dueCount?: number;
+  /** Opens the Translate / Ask panel. Omit and the Tools button is hidden. */
+  onOpenTools?: () => void;
 }) {
-  const [chatsOpen, setChatsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const confirm = useConfirm();
-  const resetLabel = useResetLabel(resetsAt);
-  const router = useRouter();
-  const chatsTrigger = useRef<HTMLButtonElement>(null);
+  // Lives here, not in the menu, so the browser's one-shot install offer isn't missed while the menu is closed.
+  const install = useInstallPrompt({ menu: true });
   const accountTrigger = useRef<HTMLButtonElement>(null);
-  const chatsPanel = useRef<HTMLDivElement>(null);
   const accountPanel = useRef<HTMLDivElement>(null);
 
   // Tell the server the learner's timezone once per browser session, so the
@@ -185,267 +169,184 @@ export function SiteHeader({
   }, [userEmail]);
 
   useEffect(() => {
-    if (!chatsOpen && !accountOpen) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        (chatsOpen ? chatsTrigger : accountTrigger).current?.focus();
-        setChatsOpen(false);
+    if (!accountOpen) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        accountTrigger.current?.focus();
         setAccountOpen(false);
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [chatsOpen, accountOpen]);
+  }, [accountOpen]);
 
   useEffect(() => {
-    const panel = chatsOpen ? chatsPanel.current : accountOpen ? accountPanel.current : null;
-    const firstItem = accountOpen && !window.matchMedia?.('(max-width: 639px)').matches
-      ? 'button:not([disabled])'
-      : 'a[href], button:not([disabled])';
-    panel?.querySelector<HTMLElement>(firstItem)?.focus();
-  }, [chatsOpen, accountOpen]);
+    if (accountOpen) accountPanel.current?.querySelector<HTMLElement>('a[href], button:not([disabled])')?.focus();
+  }, [accountOpen]);
 
   function handleLevelChange(next: string) {
-    if (!isCefrLevel(next)) return;
-    onLevelChange(next);
+    if (isCefrLevel(next)) onLevelChange(next);
   }
-
-  async function handleDeleteChat(chat: Conversation) {
-    const ok = await confirm({
-      title: 'Delete this chat?',
-      description: (
-        <>
-          &ldquo;{chat.title ?? 'Untitled'}&rdquo; and all of its messages will be permanently
-          deleted. Words you saved from it stay in your vocab list.
-        </>
-      ),
-      confirmLabel: 'Delete chat',
-      tone: 'danger',
-    });
-    if (!ok) return;
-
-    setDeletingId(chat.id);
-    // A rejected promise (network drop) is a failed delete just like
-    // `ok: false`, so both fall through to the same notice below.
-    let deleted = false;
-    try {
-      ({ ok: deleted } = await deleteConversationAction(chat.id));
-    } catch {
-      // deleted stays false
-    } finally {
-      setDeletingId(null);
-    }
-
-    if (!deleted) {
-      notifyError("Couldn't delete that chat. Please try again.", `delete-${chat.id}`);
-      return;
-    }
-    // Only leave once the delete has really happened, and only if the chat
-    // being deleted is the one on screen -- deleting a different one from
-    // the menu shouldn't yank you out of what you're reading. The action's
-    // revalidation has already refreshed this list by the time it returns.
-    if (chat.id === conversationId) router.push('/?c=new');
-  }
-
-  const progressPct =
-    remaining === null ? 0 : Math.round(((messageCap - remaining) / messageCap) * 100);
 
   return (
-    // Its own 1080px track, wider than the 860px content column below it: the
-    // pages render this as a sibling of that column rather than inside it, so
-    // the header can spread out while reply text keeps a readable line length.
-    <>
-    <header className="bg-paper sticky top-0 z-5 flex w-full max-w-[1080px] flex-col gap-3 pt-5 pb-3">
-      <div className="relative flex items-center gap-3 sm:flex-wrap">
+    <header className="bg-paper border-hair sticky top-0 z-5 w-full flex-none border-b">
+      <div className="mx-auto flex h-14 w-full max-w-[1240px] items-center gap-2 px-3 sm:gap-4 sm:px-6">
         <Brand compactOnMobile />
 
-        <div className="ml-auto flex items-center gap-2 sm:gap-3.5">
-          <div className="flex items-center gap-2 sm:gap-3.5">
-            <div className="flex items-center gap-2">
-              <span className="text-ink-3 hidden font-mono text-[10px] tracking-[0.08em] uppercase sm:inline">Proficiency</span>
-              <Select variant="pill" selectClassName="w-[58px]" value={level} onValueChange={handleLevelChange}
-                aria-label="Proficiency" options={CEFR_LEVELS.map((l) => ({ value: l, label: l }))} />
-            </div>
+        {userEmail && (
+          <nav aria-label="Main" className="ml-4 hidden h-full items-stretch gap-1 sm:flex">
+            {TABS.map(({ page, href, label }) => (
+              <Link
+                key={page}
+                href={href}
+                aria-current={activePage === page ? 'page' : undefined}
+                className={`relative -mb-px flex items-center gap-2 border-b-2 px-3.5 text-base no-underline transition-colors ${
+                  activePage === page
+                    ? 'border-ink text-ink font-bold'
+                    : 'text-ink-2 hover:text-ink border-transparent font-medium'
+                }`}
+              >
+                {label}
+                {page === 'vocab' && <DueBadge count={dueCount} />}
+              </Link>
+            ))}
+          </nav>
+        )}
 
-            {userEmail && (
-              <div className="hidden items-center gap-1.5 sm:flex sm:gap-2.5">
-                <Link
-                  href="/vocab"
-                  className={tabClassName(activePage === 'vocab', true)}
-                  aria-current={activePage === 'vocab' ? 'page' : undefined}
-                >
-                  vocab
-                  {dueCount > 0 && (
-                    <span
-                      className="bg-orange text-on-bright ml-1.5 inline-block min-w-[18px] rounded-full px-1.5 py-px text-center text-[10px] leading-[14px] font-bold no-underline"
-                      aria-label={`${dueCount} words ready to review`}
-                    >
-                      {dueCount > 99 ? '99+' : dueCount}
-                    </span>
-                  )}
-                  <TabUnderline active={activePage === 'vocab'} />
-                </Link>
-                <Link href="/notes" className={tabClassName(activePage === 'notes', true)}
-                  aria-current={activePage === 'notes' ? 'page' : undefined}>
-                  notes
-                  <TabUnderline active={activePage === 'notes'} />
-                </Link>
-              </div>
-            )}
-
-            {userEmail && (
-              <div className="relative" onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setChatsOpen(false);
-              }}>
-                <button
-                  ref={chatsTrigger}
-                  type="button"
-                  aria-expanded={chatsOpen}
-                  aria-controls="conversation-panel"
-                  aria-current={activePage === 'chat' ? 'page' : undefined}
-                  aria-label={`chat${conversations.length > 0 ? ` · ${conversations.length}` : ''}`}
-                  onClick={() => {
-                    setAccountOpen(false);
-                    setChatsOpen((v) => !v);
-                  }}
-                  className="group/pill inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center disabled:cursor-default"
-                >
-                  <span aria-hidden="true" className={pillClassName({ active: activePage === 'chat', className: 'sm:hidden' })}>
-                    chat{conversations.length > 0 && ` · ${conversations.length}`}
-                  </span>
-                  <span aria-hidden="true" className={`${tabClassName(activePage === 'chat', true)} hidden gap-1 sm:flex`}>
-                    chat{conversations.length > 0 && ` · ${conversations.length}`}
-                    <span className="text-[9px] opacity-60">▾</span>
-                    <TabUnderline active={activePage === 'chat'} />
-                  </span>
-                </button>
-
-                {chatsOpen && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label="Close menu"
-                      tabIndex={-1}
-                      onClick={() => { setChatsOpen(false); chatsTrigger.current?.focus(); }}
-                      className="fixed inset-0 z-10 cursor-default"
-                    />
-                    <div id="conversation-panel" ref={chatsPanel} role="region" aria-label="Conversations" className="border-line bg-panel fixed top-[68px] right-4 z-20 mt-2 flex w-[260px] max-w-[calc(100vw-2rem)] animate-[fade-rise_160ms_ease-out] flex-col rounded-[14px] border-2 p-1.5 shadow-[3px_3px_0_var(--line)] sm:absolute sm:top-auto sm:right-0">
-                      <ConversationList
-                        conversations={conversations}
-                        conversationId={conversationId}
-                        deletingId={deletingId}
-                        onClose={() => setChatsOpen(false)}
-                        onDelete={handleDeleteChat}
-                      />
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
-            {userEmail && (
-              <div className="relative" onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setAccountOpen(false);
-              }}>
-                <button
-                  ref={accountTrigger}
-                  type="button"
-                  aria-label="Account options"
-                  aria-controls="account-panel"
-                  aria-expanded={accountOpen}
-                  onClick={() => {
-                    setChatsOpen(false);
-                    setAccountOpen((v) => !v);
-                  }}
-                  className="border-line hover:bg-soft relative flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full border-2 py-[3px] px-[3px] transition-colors duration-150 sm:pr-3"
-                >
-                  <span
-                    aria-hidden
-                    className="bg-accent text-on-accent flex h-[26px] w-[26px] items-center justify-center rounded-full text-xs font-extrabold uppercase"
-                  >
-                    {(userName ?? userEmail).charAt(0)}
-                  </span>
-                  <span className="hidden max-w-[110px] truncate text-[13px] font-bold sm:block">
-                    {userName ?? userEmail}
-                  </span>
-                  <span aria-hidden className="hidden text-[9px] opacity-60 sm:inline">
-                    ▾
-                  </span>
-                </button>
-
-                {accountOpen && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label="Close menu"
-                      tabIndex={-1}
-                      onClick={() => { setAccountOpen(false); accountTrigger.current?.focus(); }}
-                      className="fixed inset-0 z-10 cursor-default"
-                    />
-                    <div
-                      id="account-panel"
-                      ref={accountPanel}
-                      role="region"
-                      aria-label="Account options"
-                      className="border-line bg-panel absolute right-0 z-20 mt-2 flex w-[220px] max-w-[calc(100vw-2rem)] animate-[fade-rise_160ms_ease-out] flex-col rounded-[14px] border-2 p-1.5 shadow-[3px_3px_0_var(--line)]"
-                    >
-                      <AccountContent
-                        userEmail={userEmail}
-                        userName={userName}
-                        theme={theme}
-                        onThemeToggle={onThemeToggle}
-                      />
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-ink-2 hidden text-sm sm:inline" aria-hidden="true">Level</span>
+            <Select
+              variant="pill"
+              selectClassName="w-[64px]"
+              value={level}
+              onValueChange={handleLevelChange}
+              aria-label="Proficiency"
+              options={CEFR_LEVELS.map((l) => ({ value: l, label: l }))}
+            />
           </div>
-          {!userEmail && (
-            <Link href="/login" className="group/pill inline-flex min-h-11 items-center">
-              <span className={pillClassName()}>sign in</span>
-            </Link>
+
+          {onOpenTools && (
+            <button
+              type="button"
+              aria-label="Open learning tools"
+              aria-controls="chat-side-panel"
+              onClick={onOpenTools}
+              className={buttonClassName('ghost', 'md', 'min-w-11 gap-2 !px-2.5 sm:!px-3')}
+            >
+              <Icon name="panel" size={20} />
+              <span className="hidden sm:inline">Tools</span>
+            </button>
+          )}
+
+          {userEmail ? (
+            <div
+              className="relative"
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setAccountOpen(false);
+              }}
+            >
+              <button
+                ref={accountTrigger}
+                type="button"
+                aria-label="Account options"
+                aria-controls="account-panel"
+                aria-expanded={accountOpen}
+                onClick={() => setAccountOpen((value) => !value)}
+                className="hover:bg-soft flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-md px-1.5 transition-colors sm:pr-2.5"
+              >
+                <span
+                  aria-hidden
+                  className="bg-accent text-on-accent flex h-8 w-8 items-center justify-center rounded-md text-base font-bold uppercase"
+                >
+                  {(userName ?? userEmail).charAt(0)}
+                </span>
+                <span className="text-ink hidden max-w-[120px] truncate text-base font-semibold sm:block">
+                  {userName ?? userEmail}
+                </span>
+                <Icon name="down" size={16} className="text-ink-2 hidden sm:block" />
+              </button>
+
+              {accountOpen && (
+                <>
+                  <button
+                    type="button"
+                    aria-label="Close menu"
+                    tabIndex={-1}
+                    onClick={() => { setAccountOpen(false); accountTrigger.current?.focus(); }}
+                    className="fixed inset-0 z-10 cursor-default"
+                  />
+                  <div
+                    id="account-panel"
+                    ref={accountPanel}
+                    role="region"
+                    aria-label="Account options"
+                    className="border-hair bg-panel absolute right-0 z-20 mt-1 flex w-[250px] max-w-[calc(100vw-1.5rem)] animate-[fade-rise_160ms_ease-out] flex-col rounded-lg border p-1.5 shadow-float"
+                  >
+                    <AccountContent
+                      userEmail={userEmail}
+                      userName={userName}
+                      theme={theme}
+                      onThemeChange={onThemeChange}
+                      install={install}
+                      onNavigate={() => setAccountOpen(false)}
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <Link href="/login" className={buttonClassName('primary', 'md')}>Sign in</Link>
           )}
         </div>
       </div>
-
-      {userEmail && (
-        <nav aria-label="Mobile navigation" className="flex items-center gap-6 sm:hidden">
-          {(['chat', 'vocab', 'notes'] as const).map((page) => (
-            <Link key={page} href={page === 'chat' ? '/' : `/${page}`}
-              aria-current={activePage === page ? 'page' : undefined}
-              className={tabClassName(activePage === page)}
-            >
-              <span>{page.charAt(0).toUpperCase() + page.slice(1)}</span>
-              {page === 'vocab' && dueCount > 0 && (
-                <span className="bg-orange text-on-bright ml-1.5 inline-block min-w-[18px] rounded-full px-1.5 py-px text-center text-[10px] leading-[14px] font-bold"
-                  aria-label={`${dueCount} words ready to review`}>{dueCount > 99 ? '99+' : dueCount}</span>
-              )}
-              <TabUnderline active={activePage === page} />
-            </Link>
-          ))}
-        </nav>
-      )}
-
-      {remaining !== null && (
-        <div className="text-ink-3 flex items-center gap-2.5 font-mono text-[10px]">
-          <span>{userEmail ? 'today' : 'free trial'}</span>
-          <div className="bg-soft h-1.5 flex-1 overflow-hidden rounded-full" title={`${remaining} of ${messageCap} messages left${resetsAt ? ` · resets ${resetLabel}` : ''}`}>
-            <div
-              className={`${remaining <= WARNING_AT ? 'bg-red-600' : 'bg-accent'} h-full rounded-full transition-[width] duration-500 ease-out`}
-              style={{ width: remaining === 0 ? '100%' : `${progressPct}%` }}
-            />
-          </div>
-          <span>
-            {remaining} of {messageCap} messages left
-          </span>
-        </div>
-      )}
-
-      <div className="bg-line h-0.5 opacity-50" />
     </header>
-    {userEmail && <InstallBanner />}
-    </>
+  );
+}
+
+/**
+ * The phone's tab bar. `fixed` for pages that scroll as a document (Words,
+ * Notes); `flow` for the chat, which is a fixed-height column where the bar is
+ * simply its last row, so the composer sits directly above it and nothing
+ * needs a magic bottom padding. Honors the home-indicator safe area either way.
+ */
+export function BottomNav({ activePage, dueCount = 0, placement = 'fixed' }: {
+  activePage: AppPage | null;
+  dueCount?: number;
+  placement?: 'fixed' | 'flow';
+}) {
+  return (
+    <nav
+      aria-label="Mobile navigation"
+      className={`bg-paper border-hair z-10 flex w-full flex-none border-t pb-[env(safe-area-inset-bottom)] sm:hidden ${
+        placement === 'fixed' ? 'fixed inset-x-0 bottom-0' : ''
+      }`}
+    >
+      {TABS.map(({ page, href, label, icon }) => (
+        <Link
+          key={page}
+          href={href}
+          aria-current={activePage === page ? 'page' : undefined}
+          className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs no-underline ${
+            activePage === page ? 'text-ink font-bold' : 'text-ink-2 font-medium'
+          }`}
+        >
+          {activePage === page && <span aria-hidden="true" className="bg-ink absolute inset-x-6 top-0 h-0.5" />}
+          <span className="relative">
+            <Icon name={icon} size={22} />
+            {page === 'vocab' && dueCount > 0 && (
+              <span
+                className="bg-yellow text-on-bright absolute -top-1.5 -right-3 inline-flex min-w-4 items-center justify-center rounded-full px-1 text-xs leading-4 font-bold"
+                aria-label={`${dueCount} words ready to review`}
+              >
+                {dueCount > 99 ? '99+' : dueCount}
+              </span>
+            )}
+          </span>
+          {label}
+        </Link>
+      ))}
+    </nav>
   );
 }

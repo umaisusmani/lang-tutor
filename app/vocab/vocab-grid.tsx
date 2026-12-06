@@ -3,6 +3,9 @@
 import { useState } from 'react';
 
 import { Button } from '@/app/components/button';
+import { EmptyState } from '@/app/components/empty-state';
+import { Field, inputClassName } from '@/app/components/field';
+import { Icon } from '@/app/components/icon';
 import { Modal } from '@/app/components/modal';
 import { Pill } from '@/app/components/pill';
 import { Select } from '@/app/components/select';
@@ -12,17 +15,18 @@ import { activeLanguage } from '@/lib/languages';
 import type { VocabEntry } from '@/lib/types/db';
 
 /**
- * Saved words as flashcards: the target-language word shows, the meaning is a click away,
- * so the list doubles as self-testing rather than a page of answers.
+ * Saved words as a list: the word, its meaning and the sentence it came from
+ * on one row. "Hide all meanings" turns the list into a self-test (tap a row to
+ * check yourself); the focused Practice session is the real flashcard flow.
  *
  * State is "show all" plus the cards flipped away from it. A card is revealed
  * when exactly one of those says so -- so with show-all on, clicking a card
  * hides just that one. Flipping show-all clears the individual flips, so the
  * toggle always leaves every card in the state it names. Not remembered
- * between visits on purpose: the page opens hidden, ready to test.
+ * between visits on purpose.
  */
 export function VocabGrid({ entries, dueWordIds }: { entries: VocabEntry[]; dueWordIds: string[] }) {
-  const [revealAll, setRevealAll] = useState(false);
+  const [revealAll, setRevealAll] = useState(true);
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(() => new Set());
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -55,6 +59,16 @@ export function VocabGrid({ entries, dueWordIds }: { entries: VocabEntry[]; dueW
     setFlipped(new Set());
   }
 
+  const filterOptions = [{ value: 'all', label: 'All words' }, { value: 'due', label: 'Ready to review' }, { value: 'mistakes', label: 'From corrections' }, { value: 'missing', label: 'Missing meaning' }];
+  const sortOptions = [{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'az', label: 'A–Z' }];
+  const searchBox = (
+    <div className="relative">
+      <Icon name="search" size={18} className="text-ink-2 pointer-events-none absolute top-1/2 left-3 -translate-y-1/2" />
+      <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search your words"
+        placeholder={`Search ${activeLanguage.name}, English, or an example…`} className={`${inputClassName} !pl-10`} />
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-3">
       <Pill hitArea className="self-start sm:hidden" onClick={() => setFiltersOpen(true)}>
@@ -62,118 +76,98 @@ export function VocabGrid({ entries, dueWordIds }: { entries: VocabEntry[]; dueW
       </Pill>
       <Modal open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters" size="lg">
         {filtersOpen && <div className="flex flex-col gap-4">
-          <label className="flex flex-col gap-1 text-sm">
-            Search your words
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
-              placeholder={`${activeLanguage.name}, English, or an example…`} className="border-line bg-panel rounded-xl border-2 px-3 py-2" />
-          </label>
-          <div className="flex flex-col gap-1 text-sm">
-            <span id="vocab-mobile-filter-label">Show</span>
-            <Select variant="panel" value={filter} onValueChange={setFilter} aria-labelledby="vocab-mobile-filter-label"
-              options={[{ value: 'all', label: 'All words' }, { value: 'due', label: 'Ready to review' }, { value: 'mistakes', label: 'From corrections' }, { value: 'missing', label: 'Missing meaning' }]} />
+          <Field label="Search your words" htmlFor="vocab-mobile-search">
+            <input id="vocab-mobile-search" type="search" value={query} onChange={(event) => setQuery(event.target.value)}
+              placeholder={`${activeLanguage.name}, English, or an example…`} className={inputClassName} />
+          </Field>
+          <div className="flex flex-col gap-1.5">
+            <span id="vocab-mobile-filter-label" className="text-sm font-semibold">Show</span>
+            <Select variant="panel" value={filter} onValueChange={setFilter} aria-labelledby="vocab-mobile-filter-label" options={filterOptions} />
           </div>
-          <div className="flex flex-col gap-1 text-sm">
-            <span id="vocab-mobile-sort-label">Sort</span>
-            <Select variant="panel" value={sort} onValueChange={setSort} aria-labelledby="vocab-mobile-sort-label"
-              options={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'az', label: 'A–Z' }]} />
+          <div className="flex flex-col gap-1.5">
+            <span id="vocab-mobile-sort-label" className="text-sm font-semibold">Sort</span>
+            <Select variant="panel" value={sort} onValueChange={setSort} aria-labelledby="vocab-mobile-sort-label" options={sortOptions} />
           </div>
           <Button type="button" variant="primary" onClick={() => setFiltersOpen(false)}>Apply</Button>
         </div>}
       </Modal>
-      <div className="hidden gap-3 sm:grid sm:grid-cols-[1fr_auto_auto]">
-        <label className="flex flex-col gap-1 text-sm">
-          Search your words
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)}
-            placeholder={`${activeLanguage.name}, English, or an example…`} className="border-line bg-panel rounded-xl border-2 px-3 py-2" />
-        </label>
-        <div className="flex flex-col gap-1 text-sm">
-          <span id="vocab-filter-label">Show</span>
-          <Select variant="panel" value={filter} onValueChange={setFilter} aria-labelledby="vocab-filter-label"
-            options={[{ value: 'all', label: 'All words' }, { value: 'due', label: 'Ready to review' }, { value: 'mistakes', label: 'From corrections' }, { value: 'missing', label: 'Missing meaning' }]} />
+      <div className="hidden items-end gap-3 sm:grid sm:grid-cols-[1fr_auto_auto]">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold">Search your words</span>
+          {searchBox}
         </div>
-        <div className="flex flex-col gap-1 text-sm">
-          <span id="vocab-sort-label">Sort</span>
-          <Select variant="panel" value={sort} onValueChange={setSort} aria-labelledby="vocab-sort-label"
-            options={[{ value: 'newest', label: 'Newest first' }, { value: 'oldest', label: 'Oldest first' }, { value: 'az', label: 'A–Z' }]} />
+        <div className="flex flex-col gap-1.5">
+          <span id="vocab-filter-label" className="text-sm font-semibold">Show</span>
+          <Select variant="panel" value={filter} onValueChange={setFilter} aria-labelledby="vocab-filter-label" options={filterOptions} />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <span id="vocab-sort-label" className="text-sm font-semibold">Sort</span>
+          <Select variant="panel" value={sort} onValueChange={setSort} aria-labelledby="vocab-sort-label" options={sortOptions} />
         </div>
       </div>
-      <p className="text-ink-3 text-sm" role="status">{visible.length} of {entries.length} words shown</p>
-      <Pill
-        size="sm"
-        hitArea
-        onClick={toggleAll}
-        aria-pressed={revealAll}
-        className="self-end"
-      >
-        {revealAll ? 'hide all meanings' : 'show all meanings'}
-      </Pill>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-ink-2 text-sm" role="status">{visible.length} of {entries.length} words shown</p>
+        <Button type="button" variant="ghost" size="sm" onClick={toggleAll} aria-pressed={!revealAll} className="gap-1.5">
+          <Icon name="eye" size={16} />
+          {revealAll ? 'Hide all meanings' : 'Show all meanings'}
+        </Button>
+      </div>
 
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3">
+      <ul className="border-hair divide-hair divide-y border-y">
         {visible.map((entry) => {
           const revealed = revealAll !== flipped.has(entry.id);
-          const status = !entry.translation?.trim()
-            ? 'Missing meaning · excluded from review'
-            : due.has(entry.id) ? 'Ready to review' : null;
+          const missing = !entry.translation?.trim();
+          const isDue = due.has(entry.id);
           return (
-            // Keep the controls separate from the flip button: nested buttons
+            // Keep the controls separate from the toggle button: nested buttons
             // are invalid, and each action needs its own click target.
-            <div
-              key={entry.id}
-              className={`group border-line relative flex min-h-[132px] flex-col rounded-[14px] border-2 transition-[background-color,box-shadow] ${
-                // `bg-soft` used to mark "revealed", but --soft sits only
-                // ~0.07 (light) / ~0.04 (dark) lightness away from --panel --
-                // close enough that the two card states read as nearly
-                // identical in both themes. A tint of --accent-ink instead:
-                // that token is chosen specifically to contrast with the
-                // panel color in both themes (it's what text sits in on a
-                // bright fill), so even a faint wash of it stays visible
-                // either way.
-                revealed
-                  ? 'bg-accent-ink/[0.08]'
-                  : 'bg-panel hover:shadow-[3px_3px_0_var(--line)]'
-              }`}
-            >
+            <li key={entry.id} className="group relative flex items-start">
               <button
                 type="button"
                 onClick={() => toggleCard(entry.id)}
                 aria-expanded={revealed}
-                className={`flex min-w-0 flex-1 cursor-pointer flex-col gap-1.5 px-4 pt-3.5 text-left ${status ? 'pb-1' : 'pb-3.5'}`}
+                className="hover:bg-soft grid min-h-14 min-w-0 flex-1 cursor-pointer gap-x-6 gap-y-0.5 px-2 py-3 text-left transition-colors sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_minmax(0,1.3fr)]"
               >
-                <span className="min-h-9 pr-20 text-[17px] font-semibold break-words">{entry.lemma}</span>
+                <span className="text-ink text-lg font-bold break-words">{entry.lemma}</span>
                 {revealed ? (
-                  <span className="flex min-w-0 animate-[fade-rise_160ms_ease-out] flex-col gap-1">
-                    <span className="text-ink-2 text-sm break-words">
-                      {entry.translation ?? 'no translation saved'}
+                  <span className="flex min-w-0 animate-[fade-rise_160ms_ease-out] flex-col gap-0.5">
+                    <span className="text-ink text-base break-words">
+                      {entry.translation ?? 'No translation saved'}
                     </span>
                     {/* Where the learner met the word. Words saved before
                         examples were recorded have none. */}
                     {entry.example_sentence && (
-                      <span className="text-ink-3 text-[13px] break-words italic">{entry.example_sentence}</span>
+                      <span className="text-ink-2 text-sm break-words">{entry.example_sentence}</span>
                     )}
                   </span>
                 ) : (
-                  <span className="text-ink-3 font-mono text-[10px]">tap to reveal</span>
+                  <span className="text-ink-2 text-sm">Tap to reveal</span>
                 )}
+                <span className="text-ink-2 flex flex-col text-sm sm:pt-1">
+                  {missing ? (
+                    <span className="text-accent-ink font-semibold">Missing meaning · not in review</span>
+                  ) : isDue ? (
+                    <span className="text-ink flex items-center gap-1.5 font-semibold"><span aria-hidden="true" className="bg-accent h-2 w-2 rounded-full" /> Ready to review</span>
+                  ) : null}
+                  <span>{entry.source === 'mistake' ? 'From a correction' : 'Saved'} · {new Date(entry.created_at).toLocaleDateString([], { day: 'numeric', month: 'short' })}</span>
+                </span>
               </button>
-
-              {status && <span className="text-ink-3 px-4 pt-2 pb-3 text-xs">{status}</span>}
-              <div className="absolute top-3 right-3.5 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+              <div className="flex flex-none items-center pt-1.5 pr-1">
                 <button type="button" aria-label={`Edit ${entry.lemma}`} title="Edit" onClick={() => setEditing(entry)}
-                  className="text-ink-3 hover:text-ink focus-visible:text-ink hover:bg-soft focus-visible:bg-soft flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent shadow-none transition-colors">
-                  <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="m10.5 3.5 2 2M2.5 13.5l3.2-.7 7.2-7.2a1.4 1.4 0 0 0-2-2L3.7 10.8l-1.2 2.7Z" />
-                  </svg>
+                  className="text-ink-2 hover:text-ink hover:bg-soft flex h-11 w-11 cursor-pointer items-center justify-center rounded-md transition-colors">
+                  <Icon name="pencil" size={18} />
                 </button>
                 <RemoveWordButton entryId={entry.id} lemma={entry.lemma} />
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
-      {visible.length === 0 && <div className="border-hair bg-panel rounded-xl border-2 p-5">
-        <p>No words match these filters.</p>
-        <Pill hitArea onClick={() => { setQuery(''); setFilter('all'); setSort('newest'); }} className="mt-2">Clear search and filters</Pill>
-      </div>}
+      </ul>
+      {visible.length === 0 && (
+        <EmptyState icon="search" title="No words match" action={<Button variant="secondary" type="button" onClick={() => { setQuery(''); setFilter('all'); setSort('newest'); }}>Clear search and filters</Button>}>
+          Try a different spelling, or clear the filters.
+        </EmptyState>
+      )}
       {editing && <EditWord entry={editing} open onClose={() => setEditing(null)} />}
     </div>
   );

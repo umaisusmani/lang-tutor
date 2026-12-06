@@ -29,9 +29,11 @@ test('standalone launcher opens Ask and Translate and closes', () => {
   expect(trigger).toHaveAttribute('aria-expanded', 'false');
   fireEvent.click(trigger);
   expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  expect(screen.getByRole('tab', { name: 'ask' })).toHaveAttribute('aria-selected', 'true');
-  fireEvent.click(screen.getByRole('tab', { name: 'translate' }));
+  // Translate is the first tab and the default landing.
+  expect(screen.getByRole('tab', { name: 'Translate' })).toHaveAttribute('aria-selected', 'true');
   expect(screen.getByRole('textbox', { name: 'Text to translate from English' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Ask' }));
+  expect(screen.getByRole('tab', { name: 'Ask' })).toHaveAttribute('aria-selected', 'true');
   fireEvent.click(screen.getByRole('button', { name: 'Close learning panel' }));
   expect(trigger).toHaveAttribute('aria-expanded', 'false');
 });
@@ -40,5 +42,5 @@ test('chat entry point can open directly on Translate', () => {
   const ref = createRef<ToolsLauncherHandle>();
   setup(ref);
   act(() => ref.current?.open('translate'));
-  expect(screen.getByRole('tab', { name: 'translate' })).toHaveAttribute('aria-selected', 'true');
+  expect(screen.getByRole('tab', { name: 'Translate' })).toHaveAttribute('aria-selected', 'true');
 });

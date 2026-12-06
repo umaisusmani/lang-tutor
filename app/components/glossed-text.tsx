@@ -1,5 +1,6 @@
 'use client';
 
+import { activeLanguage } from '@/lib/languages';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 
@@ -49,15 +50,15 @@ function WordMenu({
       popoverRef={popoverRef}
       role="dialog"
       aria-label={`${word}: ${entry.translation}`}
-      className="border-line bg-panel text-ink z-[100] flex w-max max-w-[min(240px,calc(100vw-16px))] animate-[fade-rise_140ms_ease-out] flex-col gap-1.5 rounded-xl border-2 px-3 py-2.5 text-left text-sm leading-snug shadow-[3px_3px_0_var(--line)]"
+      className="border-hair bg-panel text-ink z-[100] flex w-max max-w-[min(240px,calc(100vw-16px))] animate-[fade-rise_140ms_ease-out] flex-col gap-1.5 rounded-lg border px-3 py-2.5 text-left text-sm leading-snug shadow-float"
     >
       <span className="flex items-baseline gap-2">
         <span className="font-semibold">{word}</span>
-        <span className="text-ink-2 font-mono text-[11px]">{entry.translation}</span>
+        <span className="text-ink-2 text-xs">{entry.translation}</span>
       </span>
 
       {showLemma && (
-        <span className="text-ink-3 font-mono text-[10.5px]">
+        <span className="text-ink-3 text-xs">
           dictionary form: <span className="text-ink font-semibold">{entry.lemma}</span>
           {entry.lemmaTranslation && ` · ${entry.lemmaTranslation}`}
         </span>
@@ -75,11 +76,11 @@ function WordMenu({
             disabled={saved}
             className="self-start"
           >
-            {saved ? `✓ "${entry.lemma}" saved` : `+ save "${entry.lemma}"`}
+            {saved ? `"${entry.lemma}" saved` : `Save "${entry.lemma}"`}
           </Pill>
         ) : (
-          <Link href="/login" className="self-start font-mono text-[11px]">
-            sign in to save words
+          <Link href="/login" className="self-start text-xs">
+            Sign in to save words
           </Link>
         ))}
     </WordPopover>
@@ -146,12 +147,12 @@ export function GlossedText({
   const tokens = text.split(/\s+/).filter(Boolean);
 
   return (
-    <div ref={rootRef} className={`flex flex-wrap gap-x-[0.3em] ${className ?? ''}`}>
+    <div ref={rootRef} lang={activeLanguage.code} className={`flex flex-wrap gap-x-[0.3em] ${className ?? ''}`}>
       {tokens.map((token, i) => {
         const key = stripPunctuation(token);
         const entry = byExact.get(key) ?? byLower.get(lowercaseTargetText(key));
         const body = highlight?.has(i) ? (
-          <span className="bg-orange text-on-bright rounded-[4px] px-1 font-bold">{token}</span>
+          <span className="bg-mark text-ink rounded-[3px] px-1 font-bold">{token}</span>
         ) : (
           token
         );
@@ -179,7 +180,7 @@ export function GlossedText({
               aria-expanded={open}
               aria-describedby={descriptionId}
               onClick={(event) => { menuAnchorRef.current = event.currentTarget; setOpenIndex(open ? null : i); }}
-              className={`group cursor-pointer border-b-2 border-dashed text-left ${
+              className={`group cursor-pointer border-b border-dashed text-left ${
                 open ? 'border-accent-ink' : 'border-accent-ink/40 hover:border-accent-ink focus:border-accent-ink'
               }`}
             >
@@ -190,7 +191,7 @@ export function GlossedText({
               <WordPopover
                 anchorRef={previewAnchorRef}
                 preferAbove
-                className="bg-ink text-paper pointer-events-none z-[100] rounded-[7px] px-[9px] py-[3px] font-mono text-xs font-normal whitespace-nowrap"
+                className="bg-ink text-paper pointer-events-none z-[100] rounded-[7px] px-[9px] py-[3px] text-xs font-normal whitespace-nowrap"
               >
                 {entry.translation}
               </WordPopover>

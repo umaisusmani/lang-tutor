@@ -68,16 +68,16 @@ test('Home, End, and letter keys move the active option', () => {
   expect(list).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Ready to review' }).id);
 });
 
-test('selected option alone is yellow and checked while keyboard active option is soft', () => {
+test('selected option alone is highlighted and checked while keyboard active option is soft', () => {
   const { trigger } = setup();
   fireEvent.click(trigger);
   const selected = screen.getByRole('option', { name: 'All words' });
-  expect(selected).toHaveClass('bg-yellow', 'text-on-bright');
-  expect(selected).toHaveTextContent('✓');
+  expect(selected).toHaveClass('bg-mark', 'text-ink');
+  expect(selected.querySelector('svg')).toBeInTheDocument();
   fireEvent.keyDown(screen.getByRole('listbox'), { key: 'ArrowDown' });
   const active = screen.getByRole('option', { name: 'Ready to review' });
   expect(active).toHaveClass('bg-soft', 'text-ink');
-  expect(active).not.toHaveClass('bg-yellow');
-  expect(active).not.toHaveTextContent('✓');
-  expect(selected).toHaveClass('bg-yellow');
+  expect(active).not.toHaveClass('bg-mark');
+  expect(active.querySelector('svg')).not.toBeInTheDocument();
+  expect(selected).toHaveClass('bg-mark');
 });

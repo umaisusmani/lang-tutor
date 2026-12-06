@@ -11,8 +11,8 @@ type Props = {
 };
 
 function EditorSkeleton({ minHeight = 'md' }: { minHeight?: 'md' | 'lg' }) {
-  return <div aria-busy="true" className="border-line bg-panel rounded-xl border-2">
-    <div className="border-hair h-11 border-b-2" />
+  return <div aria-busy="true" className="border-hair bg-panel rounded-lg border">
+    <div className="border-hair h-11 border-b" />
     <div className={minHeight === 'lg' ? 'min-h-56 sm:min-h-72' : 'min-h-28'} />
   </div>;
 }

@@ -74,7 +74,7 @@ export function TranslationWords({
   return (
     <div>
       {units === null && (loading ? (
-        <p aria-live="polite" className="text-ink-3 flex min-h-11 items-center font-mono text-[10px]">
+        <p aria-live="polite" className="text-ink-3 flex min-h-11 items-center text-xs">
           breaking it down…
         </p>
       ) : (
@@ -84,7 +84,7 @@ export function TranslationWords({
           hitArea
           className="whitespace-nowrap"
         >
-          save words ↓
+          Save words
         </Pill>
       ))}
       {error && <p role="alert" className="text-ink text-sm">{error}</p>}
@@ -95,7 +95,7 @@ export function TranslationWords({
           {units.map((unit) => {
             const saved = isSaved(unit.lemma);
             return (
-              <li key={unit.lemma} className="border-hair bg-panel flex items-center justify-between gap-3 rounded-xl border-2 px-3 py-2">
+              <li key={unit.lemma} className="border-hair bg-panel flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
                 <div className="min-w-0">
                   <p className="text-ink font-semibold break-words">{unit.lemma}</p>
                   <p className="text-ink-2 text-sm">{unit.lemmaTranslation}</p>
@@ -108,7 +108,7 @@ export function TranslationWords({
                   onClick={() => onSaveWord(unit, 'new_word', germanText)}
                   className="flex-none"
                 >
-                  {!canSave ? 'sign in' : saved ? '✓ saved' : '+ save'}
+                  {!canSave ? 'Sign in to save' : saved ? 'Saved' : 'Save'}
                 </Pill>
               </li>
             );

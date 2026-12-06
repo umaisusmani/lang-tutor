@@ -2,7 +2,7 @@
 
 import { activeLanguage, translatorDirections } from '@/lib/languages';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { Button } from '@/app/components/button';
 import { Pill } from '@/app/components/pill';
@@ -12,14 +12,28 @@ import { TranslationWords } from '@/app/components/chat/translation-words';
 import { TranslatableResult } from '@/app/components/chat/translatable-result';
 import { isQuotaStatus, quotaFromResponse, type QuotaStatus } from '@/lib/quota';
 import type { LangTutorUIMessage } from '@/lib/chat-types';
+import { Icon } from '@/app/components/icon';
+import { tidyAnswer } from '@/lib/ask-text';
 import type { WordGloss } from '@/lib/gloss';
 import type { CefrLevel } from '@/lib/prompts';
 import type { VocabSource } from '@/lib/types/db';
 import type { TranslationDirection } from '@/lib/translator';
 
 type ToolView = 'ask' | 'translate';
-const toolViews: ToolView[] = ['ask', 'translate'];
-const toolViewLabels: Record<ToolView, string> = { ask: 'ask', translate: 'translate' };
+const toolViews: ToolView[] = ['translate', 'ask'];
+const toolViewLabels: Record<ToolView, string> = { ask: 'Ask', translate: 'Translate' };
+
+// Wide enough to keep the thread readable beside a 420px column.
+const DOCK_QUERY = '(min-width: 1100px)';
+function subscribeDock(onChange: () => void) {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(DOCK_QUERY);
+  query.addEventListener?.('change', onChange);
+  return () => query.removeEventListener?.('change', onChange);
+}
+function readDock() {
+  return typeof window.matchMedia === 'function' && window.matchMedia(DOCK_QUERY).matches;
+}
 type PanelTurn = { role: 'user' | 'assistant'; content: string };
 
 const PANEL_STORAGE_KEY = 'starvogel-panel-turns';
@@ -63,7 +77,13 @@ export function ChatSidePanel({
   onQuotaRefresh,
   onAuthRequired,
   onClose,
+  onPutInChat,
+  dock = false,
 }: {
+  /** Drop a translated phrase into the chat composer. */
+  onPutInChat?: (text: string) => void;
+  /** Sit beside the thread (instead of over it) when the screen is wide enough. */
+  dock?: boolean;
   open: boolean;
   /** Which tab to land on the moment the panel opens; left alone (the panel
    * keeps whatever tab was last active) when omitted. */
@@ -80,7 +100,7 @@ export function ChatSidePanel({
   onAuthRequired: () => void;
   onClose: () => void;
 }) {
-  const [view, setView] = useState<ToolView>('ask');
+  const [view, setView] = useState<ToolView>('translate');
   // Adjusted during render rather than in an effect (React's recommended
   // pattern for state that depends on a prop change): `wasOpen` lets us tell
   // "just opened" from "still open while re-rendering for other reasons",
@@ -116,16 +136,28 @@ export function ChatSidePanel({
   const blocked = quota.reason !== null || remaining === 0;
   const transcriptRef = useRef<HTMLDivElement>(null);
 
+  const wide = useSyncExternalStore(subscribeDock, readDock, () => false);
+  const docked = dock && wide;
+  const shownAs = useRef<'modal' | 'docked' | null>(null);
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    const want = docked ? 'docked' : 'modal';
     if (open) {
       dialog.removeAttribute('data-closing');
-      if (!dialog.open) dialog.showModal();
+      // Crossing the dock breakpoint while open: re-show in the other mode.
+      if (dialog.open && shownAs.current !== want) dialog.close();
+      if (!dialog.open) {
+        if (docked) dialog.show();
+        else dialog.showModal();
+        shownAs.current = want;
+      }
       return;
     }
     if (!dialog.open) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    shownAs.current = null;
+    if (docked || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       dialog.close();
       return;
     }
@@ -135,7 +167,7 @@ export function ChatSidePanel({
       dialog.removeAttribute('data-closing');
     }, 180);
     return () => window.clearTimeout(timer);
-  }, [open]);
+  }, [open, docked]);
 
   useEffect(() => {
     transcriptRef.current?.scrollTo({ top: transcriptRef.current.scrollHeight });
@@ -271,8 +303,14 @@ export function ChatSidePanel({
           return next;
         });
       }
-      answer += decoder.decode();
+      answer = tidyAnswer(answer + decoder.decode());
       if (!answer.trim()) setError("The answer came back empty. Try asking another way.");
+      setTurns((current) => {
+        const next = [...current];
+        const last = next.at(-1);
+        if (last?.role === 'assistant') last.content = answer;
+        return next;
+      });
     } catch {
       setTurns((current) => {
         const next = [...current];
@@ -293,54 +331,53 @@ export function ChatSidePanel({
         ref={dialogRef}
         id="chat-side-panel"
         aria-label={`${activeLanguage.name} learning tools`}
+        data-docked={docked || undefined}
         onCancel={(event) => { event.preventDefault(); onClose(); }}
-        onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
-        className="border-line bg-paper text-ink fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-none border-0 p-0 sm:w-[min(90vw,480px)] sm:border-l-2 backdrop:bg-black/40"
+        // A docked (non-modal) dialog doesn't get the browser's Escape handling.
+        onKeyDown={(event) => { if (docked && event.key === 'Escape') { event.preventDefault(); onClose(); } }}
+        onClick={(event) => { if (!docked && event.target === event.currentTarget) onClose(); }}
+        className="border-hair bg-panel text-ink fixed inset-x-0 top-auto bottom-0 m-0 h-[72dvh] max-h-[72dvh] w-full max-w-none rounded-t-xl border-t p-0 sm:inset-y-0 sm:right-0 sm:left-auto sm:h-dvh sm:max-h-dvh sm:w-[min(90vw,440px)] sm:rounded-none sm:border-t-0 sm:border-l backdrop:bg-black/40"
       >
         <div className="flex h-full min-h-0 flex-col">
-        <div className="border-hair flex items-center gap-3 border-b-2 px-4 py-3">
-          <div className="min-w-0 flex-1">
-            <h2 className="font-display text-ink text-xl tracking-[0.04em]">Learning tools</h2>
-            <p className="text-ink-3 font-mono text-[10px]">separate from your chat</p>
+        <div className="border-hair flex items-center gap-2 border-b px-3 py-2">
+          <div role="tablist" aria-label="Learning tools" className="flex min-w-0 flex-1 gap-1">
+            {toolViews.map((tab) => (
+              <button
+                key={tab}
+                id={`tools-tab-${tab}`}
+                type="button"
+                role="tab"
+                aria-selected={view === tab}
+                tabIndex={view === tab ? 0 : -1}
+                onKeyDown={(event) => {
+                  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                  event.preventDefault();
+                  const index = toolViews.indexOf(tab);
+                  const next = event.key === 'Home' ? toolViews[0]
+                    : event.key === 'End' ? toolViews.at(-1)!
+                      : toolViews[(index + (event.key === 'ArrowRight' ? 1 : -1) + toolViews.length) % toolViews.length];
+                  setView(next);
+                  document.getElementById(`tools-tab-${next}`)?.focus();
+                }}
+                aria-controls={`tools-view-${tab}`}
+                onClick={() => changeView(tab)}
+                className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-3.5 text-base transition-colors ${
+                  view === tab ? 'bg-soft text-ink font-bold' : 'text-ink-2 hover:bg-soft font-medium'
+                }`}
+              >
+                <Icon name={tab === 'ask' ? 'ask' : 'translate'} size={18} />
+                {toolViewLabels[tab]}
+              </button>
+            ))}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close learning panel"
-            className="border-hair text-ink-2 hover:bg-yellow hover:text-on-bright flex h-8 min-h-11 w-8 min-w-11 cursor-pointer items-center justify-center rounded-[9px] border-2 font-mono text-lg leading-none"
+            className="text-ink-2 hover:bg-soft hover:text-ink flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-md"
           >
-            ›
+            <Icon name="x" size={20} />
           </button>
-        </div>
-
-        <div role="tablist" aria-label="Learning tools" className="border-hair flex gap-1 border-b-2 p-2">
-          {toolViews.map((tab) => (
-            <button
-              key={tab}
-              id={`tools-tab-${tab}`}
-              type="button"
-              role="tab"
-              aria-selected={view === tab}
-              tabIndex={view === tab ? 0 : -1}
-              onKeyDown={(event) => {
-                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-                event.preventDefault();
-                const index = toolViews.indexOf(tab);
-                const next = event.key === 'Home' ? toolViews[0]
-                  : event.key === 'End' ? toolViews.at(-1)!
-                    : toolViews[(index + (event.key === 'ArrowRight' ? 1 : -1) + toolViews.length) % toolViews.length];
-                setView(next);
-                document.getElementById(`tools-tab-${next}`)?.focus();
-              }}
-              aria-controls={`tools-view-${tab}`}
-              onClick={() => changeView(tab)}
-              className={`min-h-11 flex-1 cursor-pointer rounded-[9px] px-3 py-[7px] font-mono text-[11px] capitalize transition-colors ${
-                view === tab ? 'bg-yellow text-on-bright font-bold' : 'text-ink-2 hover:bg-soft'
-              }`}
-            >
-              {toolViewLabels[tab]}
-            </button>
-          ))}
         </div>
 
         {view === 'ask' ? (
@@ -354,7 +391,7 @@ export function ChatSidePanel({
               {turns.length === 0 ? (
                 <div className="my-auto flex flex-col gap-4">
                   <div>
-                    <p className="font-display text-ink text-[22px] tracking-[0.04em]">
+                    <p className="font-display text-ink text-2xl">
                       Ask about {activeLanguage.name}
                     </p>
                     <p className="text-ink-2 mt-1 text-sm leading-relaxed">
@@ -367,7 +404,7 @@ export function ChatSidePanel({
                         key={example}
                         type="button"
                         onClick={() => changeDraft(example)}
-                        className="border-hair text-ink-2 hover:border-line hover:bg-soft min-h-11 rounded-xl border-2 px-3 py-2.5 text-left text-xs leading-relaxed"
+                        className="border-hair text-ink-2 hover:border-hair hover:bg-soft min-h-11 rounded-lg border px-3 py-2.5 text-left text-xs leading-relaxed"
                       >
                         {example}
                       </button>
@@ -378,14 +415,14 @@ export function ChatSidePanel({
                 turns.map((turn, index) => (
                   <div
                     key={`${index}-${turn.role}`}
-                    className={`max-w-[92%] rounded-[13px] px-3 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap ${
+                    className={`max-w-[92%] rounded-[13px] px-3 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
                       turn.role === 'user'
-                        ? 'border-line bg-yellow text-on-bright self-end border-2'
-                        : 'border-hair bg-panel text-ink self-start border-2'
+                        ? 'border-hair bg-yellow text-on-bright self-end border'
+                        : 'border-hair bg-panel text-ink self-start border'
                     }`}
                   >
                     {turn.role === 'user' || !turn.content
-                      ? turn.content || (sending && index === turns.length - 1 ? 'thinking…' : '')
+                      ? turn.content || (sending && index === turns.length - 1 ? 'Thinking…' : '')
                       : <InlineMarkdown text={turn.content} />}
                   </div>
                 ))
@@ -399,7 +436,7 @@ export function ChatSidePanel({
                 event.preventDefault();
                 void ask();
               }}
-              className="border-hair flex flex-col gap-2 border-t-2 p-3"
+              className="border-hair flex flex-col gap-2 border-t p-3"
             >
               <QuotaBanner quota={quota} signedIn={canSave} onRetry={() => void onQuotaRefresh()} compact />
               <textarea
@@ -415,18 +452,18 @@ export function ChatSidePanel({
                 rows={2}
                 aria-label={`Ask a ${activeLanguage.name} question`}
                 placeholder="Ask or paste a sentence…"
-                className="border-hair bg-panel text-ink placeholder:text-ink-3 focus:border-line resize-none rounded-xl border-2 px-3 py-2.5 text-sm outline-none"
+                className="border-hair bg-panel text-ink placeholder:text-ink-3 focus:border-control resize-none rounded-md border px-3 py-2.5 text-sm outline-none"
               />
               <div className="flex items-center justify-between gap-2">
-                <span className="text-ink-3 font-mono text-[10px]">
-                  {blocked ? 'messages paused' : `${level} · ${remaining ?? '—'} left`}
+                <span className="text-ink-3 text-xs">
+                  {blocked ? 'Messages paused' : `${level} · ${remaining ?? '—'} left`}
                 </span>
                 <Button
                   variant="dark"
                   type="submit"
                   disabled={!draft.trim() || sending || blocked}
                 >
-                  {sending ? 'asking…' : 'ask ↗'}
+                  {sending ? 'Asking…' : 'Ask'}
                 </Button>
               </div>
             </form>
@@ -440,24 +477,30 @@ export function ChatSidePanel({
           >
             <div className="my-auto flex flex-col gap-5">
               <div>
-                <h3 className="font-display text-ink text-[22px] tracking-[0.04em]">Translate</h3>
+                <h3 className="font-display text-ink text-2xl">Translate</h3>
                 <p className="text-ink-2 mt-1 text-sm">A word or short sentence, either way.</p>
               </div>
 
-              <div className="border-hair bg-panel flex items-center justify-between gap-2 rounded-xl border-2 p-2">
-                <span className="text-ink flex-1 text-center text-sm font-semibold">
-                  {translationDirection === translatorDirections.targetToEnglish ? activeLanguage.name : 'English'}
+              <div className="border-hair bg-panel flex items-center justify-between gap-2 rounded-lg border p-2">
+                <span className="flex flex-1 flex-col items-center">
+                  <span className="text-ink-2 text-xs">From</span>
+                  <span className="text-ink text-sm font-semibold">
+                    {translationDirection === translatorDirections.targetToEnglish ? activeLanguage.name : 'English'}
+                  </span>
                 </span>
                 <button
                   type="button"
                   onClick={swapTranslationDirection}
                   aria-label="Swap translation direction"
-                  className="border-hair text-ink-2 hover:bg-yellow hover:text-on-bright min-h-11 min-w-11 cursor-pointer rounded-lg border-2 px-2.5 py-1 font-mono text-lg leading-none"
+                  className="border-hair text-ink-2 hover:bg-soft flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border"
                 >
-                  ⇄
+                  <Icon name="swap" size={18} />
                 </button>
-                <span className="text-ink flex-1 text-center text-sm font-semibold">
-                  {translationDirection === translatorDirections.targetToEnglish ? 'English' : activeLanguage.name}
+                <span className="flex flex-1 flex-col items-center">
+                  <span className="text-ink-2 text-xs">To</span>
+                  <span className="text-ink text-sm font-semibold">
+                    {translationDirection === translatorDirections.targetToEnglish ? 'English' : activeLanguage.name}
+                  </span>
                 </span>
               </div>
 
@@ -485,18 +528,18 @@ export function ChatSidePanel({
                   rows={3}
                   aria-label={`Text to translate from ${translationDirection === translatorDirections.targetToEnglish ? activeLanguage.name : 'English'}`}
                   placeholder={translationDirection === translatorDirections.targetToEnglish ? `Type ${activeLanguage.name} here…` : 'Type English here…'}
-                  className="border-hair bg-panel text-ink placeholder:text-ink-3 focus:border-line w-full resize-none rounded-xl border-2 px-3 py-2.5 text-sm outline-none"
+                  className="border-hair bg-panel text-ink placeholder:text-ink-3 focus:border-control w-full resize-none rounded-md border px-3 py-2.5 text-sm outline-none"
                 />
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <span className="text-ink-3 font-mono text-[10px]">{translationDraft.length}/200</span>
+                    <span className="text-ink-3 text-xs">{translationDraft.length}/200</span>
                     <Pill
                       hitArea
                       muted={!translationDraft && !translationResult && !translationError && !translating}
                       disabled={!translationDraft && !translationResult && !translationError && !translating}
                       onClick={clearTranslation}
                     >
-                      clear
+                      Clear
                     </Pill>
                   </div>
                   <Button
@@ -504,13 +547,13 @@ export function ChatSidePanel({
                     type="submit"
                     disabled={!translationDraft.trim() || translating}
                   >
-                    {translating ? 'translating…' : 'translate ↗'}
+                    {translating ? 'Translating…' : 'Translate'}
                   </Button>
                 </div>
               </form>
 
-              <div className="border-hair bg-panel min-h-28 rounded-xl border-2 p-4" aria-live="polite">
-                <p className="text-ink-3 font-mono text-[10px] uppercase tracking-wide">
+              <div className="border-hair bg-panel min-h-28 rounded-lg border p-4" aria-live="polite">
+                <p className="text-ink-3 text-xs tracking-wide">
                   {translationDirection === translatorDirections.targetToEnglish ? 'English' : activeLanguage.name}
                 </p>
                 {translationDirection === translatorDirections.englishToTarget && translationResult && !translating ? (
@@ -542,9 +585,15 @@ export function ChatSidePanel({
                   onAuthRequired={onAuthRequired}
                 />
               )}
+              {onPutInChat && translationDirection === translatorDirections.englishToTarget && translationResult && !translating && (
+                <Button variant="secondary" type="button" className="gap-1.5 self-start"
+                  onClick={() => { onPutInChat(translationResult); if (!docked) onClose(); }}>
+                  <Icon name="chat" size={16} /> Put in chat
+                </Button>
+              )}
               {translationError && <p role="alert" className="text-ink text-sm">{translationError}</p>}
               {translationRemaining !== null && (
-                <p className="text-ink-3 font-mono text-[10px]">
+                <p className="text-ink-3 text-xs">
                   {translationRemaining} translations left today · resets at 00:00 UTC
                 </p>
               )}

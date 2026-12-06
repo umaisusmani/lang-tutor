@@ -13,7 +13,7 @@ test('portalled word menu stays open when its save chip is pressed', async () =>
   await userEvent.click(screen.getByRole('button', { name: /Haus/ }));
   const menu = screen.getByRole('dialog');
   expect(menu.parentElement).toBe(document.body);
-  const save = screen.getByRole('button', { name: '+ save "Haus"' });
+  const save = screen.getByRole('button', { name: 'Save "Haus"' });
   expect(save).toHaveClass('min-h-11');
   await userEvent.click(save);
   expect(onSave).toHaveBeenCalledWith(word);

@@ -27,7 +27,7 @@ export function PersonaAvatar({
       <span
         aria-hidden
         style={style}
-        className={`border-line bg-yellow text-on-bright flex flex-none items-center justify-center rounded-full border-2 text-sm font-extrabold ${className ?? ''}`}
+        className={`border-hair bg-yellow text-on-bright flex flex-none items-center justify-center rounded-full border text-sm font-extrabold ${className ?? ''}`}
       >
         {persona.name.charAt(0)}
       </span>
@@ -42,7 +42,7 @@ export function PersonaAvatar({
       width={size}
       height={size}
       style={style}
-      className={`border-line flex-none rounded-full border-2 ${className ?? ''}`}
+      className={`border-hair flex-none rounded-full border ${className ?? ''}`}
     />
   );
 }

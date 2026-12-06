@@ -1,37 +1,25 @@
-import type { Metadata } from "next";
-import { Baloo_2, Bricolage_Grotesque, DM_Mono, Londrina_Solid } from "next/font/google";
-import type { CSSProperties } from "react";
+import type { Metadata, Viewport } from "next";
+import { Baloo_2, Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
 import { ConfirmProvider } from "@/app/components/confirm-modal";
 import { AppToaster } from "@/app/components/toaster";
+import { THEME_INIT_SCRIPT } from "@/app/hooks/use-theme";
 import { activeLanguage } from "@/lib/languages";
 
-// The type split is semantic, not decorative: Bricolage Grotesque carries UI
-// and the target language, DM Mono marks English glosses, labels and metadata -- "this is
-// scaffolding or translation" -- and Londrina Solid is the display voice for
-// the wordmark, headings and primary buttons.
+// One family carries the whole interface. Bricolage Grotesque is variable on
+// three axes, so the "display" voice (wordmark, page titles, big numbers) is
+// the same face squeezed along its width axis rather than a second font:
+// opsz tightens large text and opens small text, wdth 75-100 is the squeeze,
+// and weight is variable by default. Sentence-case labels replace the old
+// mono-caps eyebrows, so there is no mono face any more.
 const bricolage = Bricolage_Grotesque({
   variable: "--font-bricolage",
-  subsets: ["latin"],
-  // Optical size: the design loads the opsz axis so large text tightens up and
-  // small text opens up automatically.
-  axes: ["opsz"],
+  subsets: ["latin", "latin-ext"],
+  axes: ["opsz", "wdth"],
 });
 
-const dmMono = DM_Mono({
-  variable: "--font-dm-mono",
-  subsets: ["latin"],
-  weight: ["400", "500"],
-});
-
-// 400 is the everyday display weight (wordmark, buttons, labels); 900 is for
-// h1/h2, which the design leaves at the browser's default bold.
-const londrina = Londrina_Solid({
-  variable: "--font-londrina",
-  subsets: ["latin"],
-  weight: ["400", "900"],
-});
-
+// Turkish keeps its own rounded display face; it is only downloaded when that
+// language pack is active (see displayFont below), and not preloaded.
 const baloo = Baloo_2({
   variable: "--font-baloo",
   subsets: ["latin", "latin-ext"],
@@ -39,7 +27,7 @@ const baloo = Baloo_2({
   preload: false,
 });
 
-const displayFont = activeLanguage.displayFace === 'baloo-2' ? baloo : londrina;
+const usesBaloo = activeLanguage.displayFace === "baloo-2";
 
 export const metadata: Metadata = {
   title: activeLanguage.appName,
@@ -47,15 +35,30 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: activeLanguage.appName, statusBarStyle: "default" },
 };
 
+// Two theme-color tags, picked by the OS scheme. The theme toggle overrides
+// them at runtime (app/hooks/use-theme.ts) so the browser chrome follows an
+// explicit light/dark choice too.
+export const viewport: Viewport = {
+  // Draw under the notch / home indicator so the safe-area insets in the bottom bar and composer have effect.
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: activeLanguage.themeColor },
+    { media: "(prefers-color-scheme: dark)", color: activeLanguage.themeColorDark },
+  ],
+};
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
       data-lang={activeLanguage.code}
-      className={`${bricolage.variable} ${dmMono.variable} ${displayFont.variable} h-full antialiased`}
-      style={{ '--font-active-display': `var(${activeLanguage.displayFace === 'baloo-2' ? '--font-baloo' : '--font-londrina'})` } as CSSProperties}
+      className={`${bricolage.variable} ${usesBaloo ? baloo.variable : ""} h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        {/* Sets a stored theme before first paint, so a chosen dark mode doesn't flash cream while React loads. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <ConfirmProvider>{children}</ConfirmProvider>
         <AppToaster />

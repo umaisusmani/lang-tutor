@@ -37,9 +37,12 @@ test('filter selection and clear chip update the visible words', () => {
   expect(screen.getByRole('status')).toHaveTextContent('1 of 1 words shown');
 });
 
-test('revealed cards show meanings without personal notes', () => {
+test('rows show the meaning by default, and "Hide all meanings" turns the list into a self-test', () => {
   render(<VocabGrid entries={[entry]} dueWordIds={[]} />);
-  fireEvent.click(screen.getByRole('button', { name: /Haus.*tap to reveal/ }));
+  expect(screen.getByText('house')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Hide all meanings' }));
+  expect(screen.queryByText('house')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Haus.*Tap to reveal/ }));
   expect(screen.getByText('house')).toBeInTheDocument();
   expect(screen.queryByText('Always das Haus.')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'add a note…' })).not.toBeInTheDocument();
@@ -108,7 +111,7 @@ test('cards show only review and missing-meaning statuses', () => {
     dueWordIds={['word-1']} />);
   expect(screen.getByText('Ready to review')).toBeInTheDocument();
   expect(screen.queryByText('Saved for later')).not.toBeInTheDocument();
-  expect(screen.getByText('Missing meaning · excluded from review')).toBeInTheDocument();
+  expect(screen.getByText('Missing meaning · not in review')).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Suspend|Resume|Add meaning/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Show All words' }));
   expect(screen.queryByRole('option', { name: 'Suspended' })).not.toBeInTheDocument();

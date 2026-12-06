@@ -51,7 +51,7 @@ function VocabChip({ candidate }: { candidate: VocabCandidate }) {
       onClick={handleClick}
       disabled={saved}
     >
-      {saved ? `✓ ${candidate.lemma}` : `+ ${candidate.lemma}`}
+      {saved ? `${candidate.lemma} saved` : `Save ${candidate.lemma}`}
     </Pill>
   );
 }
@@ -61,7 +61,7 @@ export function VocabChips({ candidates }: { candidates: VocabCandidate[] }) {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-ink-3 font-mono text-[10px] tracking-[0.08em] uppercase">save</span>
+      <span className="text-ink-3 text-xs">Save</span>
       {candidates.map((c) => (
         <VocabChip key={c.lemma} candidate={c} />
       ))}

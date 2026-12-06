@@ -2,6 +2,7 @@
 
 import { useImperativeHandle, useState, type Ref } from 'react';
 
+import { Icon } from '@/app/components/icon';
 import { ChatSidePanel } from '@/app/components/chat/side-panel';
 import type { LangTutorUIMessage } from '@/lib/chat-types';
 import type { WordGloss } from '@/lib/gloss';
@@ -13,7 +14,8 @@ type ToolView = 'ask' | 'translate';
 export type ToolsLauncherHandle = { open: (view?: ToolView) => void };
 
 export function ToolsLauncher({ canSave, isSaved, onSaveWord, quota, onQuotaChange,
-  onQuotaRefresh, level, remaining, messages, onAuthRequired, onOpenRequest, ref }: {
+  onQuotaRefresh, level, remaining, messages, onAuthRequired, onOpenRequest, hideButton = false, dock = false, onPutInChat, ref }: {
+  onPutInChat?: (text: string) => void;
   canSave: boolean;
   isSaved: (lemma: string) => boolean;
   onSaveWord: (entry: WordGloss[number], source: VocabSource, sourceText: string) => void;
@@ -25,6 +27,10 @@ export function ToolsLauncher({ canSave, isSaved, onSaveWord, quota, onQuotaChan
   messages?: LangTutorUIMessage[];
   onAuthRequired: () => void;
   onOpenRequest?: () => void;
+  /** The page's header owns the Tools button; this renders the panel only. */
+  hideButton?: boolean;
+  /** Chat only: sit beside the thread on wide screens instead of over it. */
+  dock?: boolean;
   ref?: Ref<ToolsLauncherHandle>;
 }) {
   const [open, setOpen] = useState(false);
@@ -38,12 +44,14 @@ export function ToolsLauncher({ canSave, isSaved, onSaveWord, quota, onQuotaChan
   useImperativeHandle(ref, () => ({ open: openPanel }));
 
   return <>
-    <button type="button" aria-label="Open learning tools" aria-controls="chat-side-panel"
-      aria-expanded={open} onClick={() => onOpenRequest ? onOpenRequest() : openPanel()}
-      className={`${open ? 'invisible' : ''} border-line bg-paper text-ink fixed top-1/2 right-0 z-20 flex h-12 -translate-y-1/2 items-center gap-1.5 rounded-l-xl border-2 border-r-0 py-2 pr-1 pl-2 font-mono text-[11px] shadow-[-2px_2px_0_var(--line)] transition-colors hover:bg-yellow hover:text-on-bright`}>
-      <span>Tools</span><span aria-hidden="true" className="text-base leading-none">‹</span>
-    </button>
-    <ChatSidePanel open={open} openOnView={openOnView} messages={messages}
+    {!hideButton && (
+      <button type="button" aria-label="Open learning tools" aria-controls="chat-side-panel"
+        aria-expanded={open} onClick={() => onOpenRequest ? onOpenRequest() : openPanel()}
+        className={`${open ? 'invisible' : ''} border-hair bg-panel text-ink hover:bg-soft fixed top-1/2 right-0 z-20 flex h-12 -translate-y-1/2 items-center gap-1.5 rounded-l-md border border-r-0 py-2 pr-1.5 pl-2.5 text-sm font-semibold transition-colors`}>
+        <span>Tools</span><Icon name="left" size={16} />
+      </button>
+    )}
+    <ChatSidePanel dock={dock} onPutInChat={onPutInChat} open={open} openOnView={openOnView} messages={messages}
       level={level} remaining={remaining} canSave={canSave} isSaved={isSaved}
       onSaveWord={onSaveWord} quota={quota} onQuotaChange={onQuotaChange}
       onQuotaRefresh={onQuotaRefresh} onAuthRequired={() => { setOpen(false); onAuthRequired(); }}

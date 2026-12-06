@@ -34,7 +34,7 @@ export async function getProfile(userId: string): Promise<Profile | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from('profiles')
-    .select('user_id, cefr_level, created_at')
+    .select('user_id, cefr_level, timezone, created_at')
     .eq('user_id', userId)
     .single();
 

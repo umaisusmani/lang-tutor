@@ -4,8 +4,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { ConfirmProvider } from '@/app/components/confirm-modal';
 import { useInstallPrompt } from '@/app/hooks/use-install-prompt';
 
-function InstallHarness() {
-  const { canInstall, install, dismiss } = useInstallPrompt();
+function InstallHarness({ menu = false }: { menu?: boolean }) {
+  const { canInstall, install, dismiss } = useInstallPrompt({ menu });
   return canInstall ? <><button onClick={() => void install()}>Install app</button><button onClick={dismiss}>Dismiss</button></> : null;
 }
 
@@ -45,6 +45,7 @@ function offerBrowserInstall() {
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
   Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
   vi.unstubAllGlobals();
@@ -100,6 +101,22 @@ test('iOS install option opens home screen instructions', async () => {
   expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument();
 });
 
+test('a dismissal from a recent visit keeps the prompt hidden after a reload', () => {
+  stubMedia();
+  localStorage.setItem('starvogel_install_dismissed_at', String(Date.now() - 24 * 60 * 60 * 1000));
+  renderInstallOption();
+  offerBrowserInstall();
+  expect(screen.queryByRole('button', { name: 'Install app' })).not.toBeInTheDocument();
+});
+
+test('a dismissal older than two weeks no longer hides the prompt', () => {
+  stubMedia();
+  localStorage.setItem('starvogel_install_dismissed_at', String(Date.now() - 15 * 24 * 60 * 60 * 1000));
+  renderInstallOption();
+  offerBrowserInstall();
+  expect(screen.getByRole('button', { name: 'Install app' })).toBeInTheDocument();
+});
+
 test('dismissal hides the prompt through viewport changes and header remounts', () => {
   const media = stubMedia();
   const view = render(<ConfirmProvider><InstallHarness /></ConfirmProvider>);
@@ -115,4 +132,16 @@ test('dismissal hides the prompt through viewport changes and header remounts', 
   offerBrowserInstall();
   expect(screen.queryByRole('button', { name: 'Install app' })).not.toBeInTheDocument();
   expect(prompt).not.toHaveBeenCalled();
+});
+
+test('once one install option uses the browser offer, every other copy hides it', async () => {
+  stubMedia();
+  render(<ConfirmProvider><InstallHarness menu /><InstallHarness menu /></ConfirmProvider>);
+  const { prompt } = offerBrowserInstall();
+  const buttons = screen.getAllByRole('button', { name: 'Install app' });
+  expect(buttons).toHaveLength(2);
+  fireEvent.click(buttons[0]);
+  expect(prompt).toHaveBeenCalledOnce();
+  // The offer is single-use: the second copy must not keep a spent prompt around.
+  await waitFor(() => expect(screen.queryAllByRole('button', { name: 'Install app' })).toHaveLength(0));
 });

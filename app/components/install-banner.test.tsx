@@ -30,16 +30,16 @@ test('renders nothing when installation is unavailable', () => {
   expect(container).toBeEmptyDOMElement();
 });
 
-test('tapping the row starts installation', () => {
+test('tapping Install starts installation', () => {
   render(<InstallBanner />);
   fireEvent.click(screen.getByRole('button', { name: 'Install Starvogel' }));
   expect(prompt.install).toHaveBeenCalledOnce();
   expect(prompt.dismiss).not.toHaveBeenCalled();
 });
 
-test('tapping the dismiss control hides the row', () => {
+test('tapping Not now hides the strip', () => {
   render(<InstallBanner />);
-  fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
   expect(prompt.dismiss).toHaveBeenCalledOnce();
   expect(prompt.install).not.toHaveBeenCalled();
   expect(screen.queryByRole('button', { name: 'Install Starvogel' })).not.toBeInTheDocument();

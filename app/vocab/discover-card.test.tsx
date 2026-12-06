@@ -16,7 +16,6 @@ test('shows a success check before advancing to the next word', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Add to my words' }));
   const adding = await screen.findByRole('button', { name: 'Adding…' });
   expect(adding).toBeDisabled();
-  expect(adding).toHaveTextContent('✓');
   expect(onAdded).not.toHaveBeenCalled();
   await waitFor(() => expect(onAdded).toHaveBeenCalledOnce());
 });

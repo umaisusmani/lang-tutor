@@ -128,6 +128,7 @@ export const tr: LanguagePack<typeof MISTAKE_TYPES, 'tr'> = {
   appName: "Starkuş",
   appDescription: "Practice Turkish conversation with an AI tutor that explains your mistakes.",
   themeColor: "#fdf0ec",
+  themeColorDark: "#161312",
   backgroundColor: "#fdf0ec",
   pwaIconColors: { background: '#f0544f', ink: '#2e1714' },
   displayFace: "baloo-2",

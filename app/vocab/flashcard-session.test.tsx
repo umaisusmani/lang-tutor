@@ -244,3 +244,32 @@ test('day-level interval labels have an approximate prefix', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
   expect(screen.getByRole('button', { name: /3 Good/ })).toHaveTextContent(/~\d+(?:d|mo|y)/);
 });
+
+test('Z undoes the last rating from the keyboard', async () => {
+  vi.mocked(gradeCardAction).mockResolvedValueOnce({ status: 'ok', next: { ...card.schedule, state: 1, reps: 1 } });
+  vi.mocked(undoReviewAction).mockResolvedValue({ status: 'ok', schedule: card.schedule });
+  render(<FlashcardSession initialCards={[card, { ...card, id: 'card-2' }]} {...props} />);
+  const dialog = screen.getByRole('dialog', { name: 'Word review' });
+  // Nothing to undo yet: Z does nothing.
+  fireEvent.keyDown(dialog, { key: 'z' });
+  expect(undoReviewAction).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Show answer' }));
+  fireEvent.click(screen.getByRole('button', { name: /1 Again/ }));
+  await screen.findByRole('button', { name: 'Undo last rating' });
+  fireEvent.keyDown(dialog, { key: 'z' });
+  await waitFor(() => expect(undoReviewAction).toHaveBeenCalledTimes(1));
+});
+
+test('Tab stays inside the review overlay instead of reaching the page behind it', () => {
+  render(<FlashcardSession initialCards={[card]} {...props} />);
+  const dialog = screen.getByRole('dialog', { name: 'Word review' });
+  expect(dialog).toHaveAttribute('aria-modal', 'true');
+  const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled])'));
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  last.focus();
+  expect(fireEvent.keyDown(last, { key: 'Tab' })).toBe(false); // default prevented: we move focus ourselves
+  expect(first).toHaveFocus();
+  expect(fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })).toBe(false);
+  expect(last).toHaveFocus();
+});

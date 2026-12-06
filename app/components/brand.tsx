@@ -8,20 +8,19 @@ import { activeLanguage } from '@/lib/languages';
  * it appears: it offers a fresh chat from /vocab and /login. Plain `/` would
  * reopen the learner's latest conversation, which is what the chats menu is for.
  *
- * Wordmark and tagline stack beside the tile, set in the display and mono
- * voices respectively.
+ * The tile is the same "S" as the PWA icon, flat yellow with no border, so the
+ * app and the home-screen icon read as one mark. The wordmark is the condensed
+ * display voice.
  */
 export function Brand({ compactOnMobile = false }: { compactOnMobile?: boolean }) {
   return (
-    <Link href="/?c=new" className="flex items-center gap-2 no-underline">
-      <div className="border-line bg-yellow text-on-bright font-display flex h-[34px] w-[34px] flex-none items-center justify-center rounded-[10px] border-2 text-xl tracking-[0.04em]">
+    <Link href="/?c=new" className="flex min-h-11 items-center gap-2 no-underline">
+      <div className="bg-yellow text-on-bright font-display flex h-8 w-8 flex-none items-center justify-center rounded-md text-xl leading-none">
         S
       </div>
-      <div className={`flex flex-col ${compactOnMobile ? 'max-[379px]:hidden' : ''}`}>
-        <span className="font-display text-ink text-2xl leading-[1.1] tracking-[0.04em]">
-          {activeLanguage.appName}
-        </span>
-      </div>
+      <span className={`font-display text-ink text-2xl leading-none ${compactOnMobile ? 'max-[379px]:hidden' : ''}`}>
+        {activeLanguage.appName}
+      </span>
     </Link>
   );
 }

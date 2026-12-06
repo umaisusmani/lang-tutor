@@ -42,11 +42,11 @@ test('breaks down the German text after a click and shows the unit', async () =>
   vi.stubGlobal('fetch', fetchMock);
   setup();
 
-  expect(screen.getByRole('button', { name: 'save words ↓' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save words' })).toBeInTheDocument();
   expect(screen.queryByRole('list', { name: 'Words to save' })).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'save words ↓' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save words' }));
   expect(screen.getByText('breaking it down…')).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'save words ↓' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Save words' })).not.toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalledWith('/api/translate/words', expect.objectContaining({
     method: 'POST',
     body: JSON.stringify({ text: 'Ich mag Obst, zum Beispiel Äpfel.' }),
@@ -61,8 +61,8 @@ test('breaks down the German text after a click and shows the unit', async () =>
 test('saves a unit with its German source text', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ units: [unit] })));
   const props = setup();
-  await userEvent.click(screen.getByRole('button', { name: 'save words ↓' }));
-  await userEvent.click(await screen.findByRole('button', { name: '+ save' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save words' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
   expect(props.onSaveWord).toHaveBeenCalledOnce();
   expect(props.onSaveWord).toHaveBeenCalledWith(unit, 'new_word', 'Ich mag Obst, zum Beispiel Äpfel.');
 });
@@ -72,8 +72,8 @@ test('initial dictionary units show a save chip without another request', async 
   vi.stubGlobal('fetch', fetchMock);
   const props = setup({ germanText: 'zum Beispiel', initialUnits: [unit] });
   expect(screen.getByRole('list', { name: 'Words to save' })).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'save words ↓' })).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: '+ save' }));
+  expect(screen.queryByRole('button', { name: 'Save words' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(props.onSaveWord).toHaveBeenCalledWith(unit, 'new_word', 'zum Beispiel');
   expect(fetchMock).not.toHaveBeenCalled();
 });
@@ -81,15 +81,15 @@ test('initial dictionary units show a save chip without another request', async 
 test('shows saved units as disabled', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ units: [unit] })));
   setup({ isSaved: (lemma) => lemma === 'zum Beispiel' });
-  await userEvent.click(screen.getByRole('button', { name: 'save words ↓' }));
-  expect(await screen.findByRole('button', { name: '✓ saved' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Save words' }));
+  expect(await screen.findByRole('button', { name: 'Saved' })).toBeDisabled();
 });
 
 test('shows disabled sign in buttons when saving is unavailable', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ units: [unit] })));
   setup({ canSave: false });
-  await userEvent.click(screen.getByRole('button', { name: 'save words ↓' }));
-  expect(await screen.findByRole('button', { name: 'sign in' })).toBeDisabled();
+  await userEvent.click(screen.getByRole('button', { name: 'Save words' }));
+  expect(await screen.findByRole('button', { name: 'Sign in to save' })).toBeDisabled();
 });
 
 test('shows an error and allows a retry', async () => {
@@ -98,9 +98,9 @@ test('shows an error and allows a retry', async () => {
     .mockResolvedValueOnce(response({ units: [unit] }));
   vi.stubGlobal('fetch', fetchMock);
   setup();
-  await userEvent.click(screen.getByRole('button', { name: 'save words ↓' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save words' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Try again later.');
-  await userEvent.click(screen.getByRole('button', { name: 'save words ↓' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save words' }));
   expect(await screen.findByText('zum Beispiel')).toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
@@ -108,20 +108,20 @@ test('shows an error and allows a retry', async () => {
 test('requests sign in on 401', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ error: 'Sign in to use Translate.' }, 401)));
   const props = setup();
-  await userEvent.click(screen.getByRole('button', { name: 'save words ↓' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save words' }));
   await waitFor(() => expect(props.onAuthRequired).toHaveBeenCalledOnce());
 });
 
 test('reports remaining translations', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ units: [unit], remaining: 7 })));
   const props = setup();
-  await userEvent.click(screen.getByRole('button', { name: 'save words ↓' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save words' }));
   await waitFor(() => expect(props.onRemaining).toHaveBeenCalledWith(7));
 });
 
 test('shows an empty result message', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ units: [] })));
   setup();
-  await userEvent.click(screen.getByRole('button', { name: 'save words ↓' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save words' }));
   expect(await screen.findByText('Nothing to save here.')).toBeInTheDocument();
 });

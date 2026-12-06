@@ -1,80 +1,94 @@
 @import "tailwindcss";
 
 /*
- * Design tokens from the Übung design ("Ubung App.dc.html"): a warm paper /
- * espresso-ink palette with a terracotta accent.
+ * Design tokens for the Starvogel redesign (plans/redesign): a warm paper /
+ * espresso-ink palette with a terracotta accent, flat surfaces and 1px borders.
  *
  * Dark mode resolves two ways on purpose: the OS preference applies unless the
  * user has explicitly picked light, and an explicit data-theme always wins.
  * That's what lets the header's toggle override the system setting instead of
- * fighting it.
+ * fighting it. (CSS has no way to share a block between the media query and the
+ * attribute selector, so each dark palette below is written twice. Keep the
+ * pairs identical.)
  *
- * --on-bright and --on-accent are the text colors that sit ON the yellow /
- * orange / accent fills. Those fills are (near enough) constant across both
- * themes, so these stay dark-on-bright and light-on-accent in both -- using
- * --ink there would invert in dark mode and put dark text on a dark bubble.
- * Dark mode only nudges their exact values (#141414, #fff).
+ * Which token does what:
+ *   --hair     decorative dividers and card outlines. Allowed to be faint.
+ *   --control  the border of anything you operate (inputs, checkboxes, outline
+ *              buttons). WCAG 1.4.11 wants 3:1 against the surface, --hair
+ *              doesn't get there, so controls use this instead.
+ *   --line     legacy "strong border" name from the old 2px-ink look. It now
+ *              aliases --control so screens not yet migrated stay legible.
+ *   --mark     the highlighter wash behind a saved/selected word. Translucent
+ *              so it works on paper, panel and bubbles in both themes.
+ *   --on-bright / --on-accent are the text colours that sit ON the yellow /
+ *              accent fills. They stay dark-on-yellow and light-on-accent in
+ *              both themes (using --ink would invert in dark mode).
  */
 :root {
   --paper: #f7efe4;
   --panel: #fdf8f2;
+  --soft: #f0e6d6;
   --ink: #2c1a0e;
-  /* Darkened from #a0826a: that value was 3.12:1 on --paper at the small
-     sizes it's used at (word/sentence translations, the collapsed-correction
-     summary, note-save errors) -- below the 4.5:1 WCAG AA minimum for normal
-     text. This matches --explain-ink's luminance, which already cleared it. */
-  --ink-2: #7d5f4a;
-  --ink-3: #7a6a58;
-  --explain-ink: #7d5f4a;
-  --line: #2c1a0e;
-  --hair: #e0c9b0;
-  /* Darkened from #c4451a (4.37:1 with --on-accent -- just under AA for the
-     17px, non-bold user message bubble text that sits on it). */
+  --ink-2: #6f5340;
+  --ink-3: #75604d;
+  --explain-ink: #6f5340;
+  --hair: #e3d0b9;
+  --control: #a38a72;
+  --line: var(--control);
   --accent: #b8401a;
   --accent-ink: #a03214;
   --yellow: #f5c842;
+  --yellow-hover: #edb92a;
   --orange: #f0a040;
-  --soft: #f0e6d6;
-  --dot: #ead9c2;
+  --mark: rgba(245, 200, 66, 0.5);
+  --shadow-float: 0 12px 32px -10px rgba(44, 26, 14, 0.28), 0 2px 6px rgba(44, 26, 14, 0.08);
 
   --on-bright: #2c1a0e;
   --on-accent: #f7efe4;
+
+  /* The display voice is Bricolage squeezed along its width axis. Turkish swaps
+     in Baloo 2 (below), which has no such axis, so the two values are tokens. */
+  --font-active-display: var(--font-bricolage);
+  --display-stretch: 76%;
+  --display-weight: 800;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #141414;
-    --panel: #1e1e1e;
-    --ink: #e8e8e8;
-    --ink-2: #888888;
-    --ink-3: #8c8c8c;
-    --explain-ink: #9a9a9a;
-    --line: #303030;
-    --hair: #242424;
-    --accent: #c94f28;
-    --accent-ink: #f07050;
-    --soft: #252525;
-    --dot: #1c1c1c;
-    --on-bright: #141414;
-    --on-accent: #ffffff;
+    --paper: #151311;
+    --panel: #1f1c19;
+    --soft: #2a2622;
+    --ink: #f1e9de;
+    --ink-2: #b9a998;
+    --ink-3: #a09080;
+    --explain-ink: #b9a998;
+    --hair: #352f29;
+    --control: #7a6c5e;
+    --accent: #bf4723;
+    --accent-ink: #f2916b;
+    --mark: rgba(245, 200, 66, 0.3);
+    --shadow-float: 0 12px 32px -10px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+    --on-bright: #151311;
+    --on-accent: #fff7ee;
   }
 }
 
 :root[data-theme="dark"] {
-  --paper: #141414;
-  --panel: #1e1e1e;
-  --ink: #e8e8e8;
-  --ink-2: #888888;
-  --ink-3: #8c8c8c;
-  --explain-ink: #9a9a9a;
-  --line: #303030;
-  --hair: #242424;
-  --accent: #c94f28;
-  --accent-ink: #f07050;
-  --soft: #252525;
-  --dot: #1c1c1c;
-  --on-bright: #141414;
-  --on-accent: #ffffff;
+  --paper: #151311;
+  --panel: #1f1c19;
+  --soft: #2a2622;
+  --ink: #f1e9de;
+  --ink-2: #b9a998;
+  --ink-3: #a09080;
+  --explain-ink: #b9a998;
+  --hair: #352f29;
+  --control: #7a6c5e;
+  --accent: #bf4723;
+  --accent-ink: #f2916b;
+  --mark: rgba(245, 200, 66, 0.3);
+  --shadow-float: 0 12px 32px -10px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --on-bright: #151311;
+  --on-accent: #fff7ee;
 }
 
 /* Turkish uses #f0544f as its signature bright fill with dark text (4.87:1).
@@ -82,30 +96,37 @@
  * only 3.03:1. Dark selectors outrank the German OS-dark selector and repeat
  * every Turkish light token so the selected palette wins in either theme. */
 :root[data-lang="tr"] {
-  /* --ink-2 darkened from #a87a72 (3.34:1 on this palette's --paper, the
-     same AA gap as the default palette) to match --explain-ink's luminance. */
   --paper: #fdf0ec; --panel: #fffaf8; --ink: #2e1714; --ink-2: #8a5a50;
-  --ink-3: #85655e; --explain-ink: #8a5a50; --line: #2e1714;
+  --ink-3: #85655e; --explain-ink: #8a5a50; --control: #a07a72;
   --hair: #f0d5cc; --accent: #b43f3b; --accent-ink: #9c3733;
-  --yellow: #f0544f; --orange: #f7a072; --soft: #fae6e0; --dot: #f2dcd5;
+  --yellow: #f0544f; --yellow-hover: #e0443f; --orange: #f7a072; --soft: #fae6e0;
+  --mark: rgba(240, 84, 79, 0.28);
+  --shadow-float: 0 12px 32px -10px rgba(46, 23, 20, 0.28), 0 2px 6px rgba(46, 23, 20, 0.08);
   --on-bright: #2e1714; --on-accent: #fdf0ec;
+  --font-active-display: var(--font-baloo);
+  --display-stretch: 100%;
+  --display-weight: 400;
 }
 
 @media (prefers-color-scheme: dark) {
   :root[data-lang="tr"]:not([data-theme="light"]) {
-    --paper: #161312; --panel: #201b1a; --ink: #ece7e5; --ink-2: #8f8784;
-    --ink-3: #948b88; --explain-ink: #a09592; --line: #332b29;
+    --paper: #161312; --panel: #201b1a; --ink: #ece7e5; --ink-2: #aaa09d;
+    --ink-3: #9d9390; --explain-ink: #aaa09d; --control: #7a6f6c;
     --hair: #2a2321; --accent: #c4463f; --accent-ink: #f2837c;
-    --yellow: #f0544f; --orange: #f7a072; --soft: #282120; --dot: #1e1918;
+    --yellow: #f0544f; --yellow-hover: #e0443f; --orange: #f7a072; --soft: #282120;
+    --mark: rgba(240, 84, 79, 0.32);
+    --shadow-float: 0 12px 32px -10px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
     --on-bright: #161312; --on-accent: #ffffff;
   }
 }
 
 :root[data-lang="tr"][data-theme="dark"] {
-  --paper: #161312; --panel: #201b1a; --ink: #ece7e5; --ink-2: #8f8784;
-  --ink-3: #948b88; --explain-ink: #a09592; --line: #332b29;
+  --paper: #161312; --panel: #201b1a; --ink: #ece7e5; --ink-2: #aaa09d;
+  --ink-3: #9d9390; --explain-ink: #aaa09d; --control: #7a6f6c;
   --hair: #2a2321; --accent: #c4463f; --accent-ink: #f2837c;
-  --yellow: #f0544f; --orange: #f7a072; --soft: #282120; --dot: #1e1918;
+  --yellow: #f0544f; --yellow-hover: #e0443f; --orange: #f7a072; --soft: #282120;
+  --mark: rgba(240, 84, 79, 0.32);
+  --shadow-float: 0 12px 32px -10px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.3);
   --on-bright: #161312; --on-accent: #ffffff;
 }
 
@@ -118,31 +139,67 @@
   --color-explain-ink: var(--explain-ink);
   --color-line: var(--line);
   --color-hair: var(--hair);
+  --color-control: var(--control);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
   --color-yellow: var(--yellow);
+  --color-yellow-hover: var(--yellow-hover);
   --color-orange: var(--orange);
   --color-soft: var(--soft);
+  --color-mark: var(--mark);
   --color-on-bright: var(--on-bright);
   --color-on-accent: var(--on-accent);
 
-  /* Three voices: Bricolage Grotesque for UI and the target language, DM Mono for English
-     glosses / labels / metadata, Londrina Solid for display -- the wordmark,
-     headings, eyebrows and primary buttons. `font-display` in markup. */
+  --shadow-float: var(--shadow-float);
+
+  /* One family. `font-display` is the condensed/heavy voice for the wordmark,
+     page titles and big numbers; `font-mono` is kept as an alias of the sans so
+     the ~95 existing call sites keep rendering until each screen is migrated to
+     sentence-case labels, at which point they drop the class. */
   --font-sans: var(--font-bricolage);
-  --font-mono: var(--font-dm-mono);
+  --font-mono: var(--font-bricolage);
   --font-display: var(--font-active-display);
+
+  /* Type scale: 12.5 / 13.5 / 15 / 17 / 20 / 24 / 30 / 36 / 54. Nothing below
+     12.5px ships, and the mono-caps micro labels that needed 9-11px are gone. */
+  --text-xs: 0.78125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.84375rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.0625rem;
+  --text-lg--line-height: 1.5;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.15;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 1.1;
+  --text-5xl: 3.375rem;
+  --text-5xl--line-height: 1;
+}
+
+/* `font-display` sets the condensed width and heavy weight itself, in the base
+   layer so that an explicit `font-bold` / `font-normal` on the same element
+   (utilities layer) still wins. */
+@layer base {
+  .font-display {
+    font-stretch: var(--display-stretch);
+    font-weight: var(--display-weight);
+    letter-spacing: -0.005em;
+  }
 }
 
 /*
- * The faint dot-grid texture behind the open canvas (chat/login/vocab page
- * backgrounds) -- never on panels, dialogs, the sticky header/composer, or
- * anything small, which all stay solid. Pair with `bg-paper` on a page's
- * root wrapper, not a swap for it.
+ * Legacy: the dot-grid canvas texture. The redesign is flat, so this is now a
+ * no-op; the class stays on the six pages that use it until those are migrated
+ * and drop it.
  */
 .bg-dotted {
-  background-image: radial-gradient(var(--dot) 1.6px, transparent 1.8px);
-  background-size: 28px 28px;
+  background-image: none;
 }
 
 @keyframes blink {
@@ -200,7 +257,22 @@
   to { opacity: 0; }
 }
 
-#chat-side-panel[open]:not([data-closing]) {
+/* Beside the thread (chat, wide screens): an ordinary column in the page's
+   flex row, no overlay, so the conversation stays live while Tools is open. */
+#chat-side-panel[data-docked] {
+  position: static;
+  inset: auto;
+  width: 420px;
+  height: auto;
+  max-height: none;
+  flex: none;
+  border-radius: 0;
+  border-top-width: 0;
+  border-left-width: 1px;
+  animation: none !important;
+}
+
+#chat-side-panel[open]:not([data-closing]):not([data-docked]) {
   animation: learning-tools-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
@@ -215,6 +287,18 @@
 
 #chat-side-panel[open][data-closing]::backdrop {
   animation: learning-tools-backdrop-exit 180ms ease-in both;
+}
+
+/* On a phone the panel is a bottom sheet, so it rises instead of sliding in from the side. */
+@keyframes learning-tools-sheet-enter { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes learning-tools-sheet-exit { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@media (max-width: 639px) {
+  #chat-side-panel[open]:not([data-closing]):not([data-docked]) {
+    animation: learning-tools-sheet-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  #chat-side-panel[open][data-closing] {
+    animation: learning-tools-sheet-exit 180ms ease-in both;
+  }
 }
 
 /* The 0fr -> 1fr grid-row trick: the only way to transition to a content-
@@ -250,6 +334,17 @@
   display: none;
 }
 
+/* Theme switch: the circular reveal (app/hooks/use-theme.ts) animates the new
+   snapshot's clip-path itself, so the browser's default cross-fade has to go,
+   and the new snapshot must sit above the old one for the circle to uncover it. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+
 @media (prefers-reduced-motion: reduce) {
   #chat-side-panel::backdrop {
     animation: none !important;
@@ -264,20 +359,34 @@
   }
 }
 
+/* One visible keyboard focus ring everywhere: ink, offset so it never hides
+   behind the control's own border. Inputs draw their own focus (border + halo)
+   and opt out via focus:outline-none. */
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-bricolage), system-ui, sans-serif;
+  font-optical-sizing: auto;
 }
 
-a {
-  color: var(--accent-ink);
-  text-underline-offset: 3px;
-  text-decoration-thickness: 2px;
-}
+/* In the base layer so a utility class (text-ink, no-underline...) on a link
+   wins; an unlayered rule would beat every Tailwind utility regardless of
+   specificity, which is how nav links were coming out rust. */
+@layer base {
+  a {
+    color: var(--accent-ink);
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
 
-a:hover {
-  color: var(--ink);
+  a:hover {
+    color: var(--ink);
+  }
 }
 
 /*
@@ -295,25 +404,25 @@ a:hover {
 .note-content li > p { margin: 0; }
 .note-content blockquote {
   margin: 0 0 0.5rem; padding-left: 0.75rem;
-  border-left: 3px solid var(--line); color: var(--ink-2);
+  border-left: 3px solid var(--control); color: var(--ink-2);
 }
 .note-content code {
   padding: 0.0625rem 0.3125rem; border-radius: 0.3125rem; background: var(--soft);
-  font-family: var(--font-mono), monospace; font-size: 0.875em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.875em;
 }
 .note-content pre {
   margin: 0 0 0.5rem; padding: 0.625rem 0.75rem; overflow-x: auto;
-  border: 2px solid var(--hair); border-radius: 0.625rem; background: var(--soft);
+  border: 1px solid var(--hair); border-radius: 0.5rem; background: var(--soft);
   white-space: pre;
 }
 .note-content pre code { padding: 0; background: none; }
-.note-content mark { padding: 0 0.125rem; border-radius: 0.1875rem; background: var(--yellow); color: var(--on-bright); }
-.note-content hr { margin: 0.75rem 0; border: 0; border-top: 2px solid var(--hair); }
+.note-content mark { padding: 0 0.125rem; border-radius: 0.1875rem; background: var(--mark); color: inherit; }
+.note-content hr { margin: 0.75rem 0; border: 0; border-top: 1px solid var(--hair); }
 .note-content .note-table-wrap, .note-content .tableWrapper { margin: 0 0 0.5rem; overflow-x: auto; }
 .note-content table { border-collapse: collapse; width: max-content; min-width: 100%; }
 .note-content th, .note-content td {
   min-width: 5rem; padding: 0.375rem 0.625rem; vertical-align: top; text-align: left;
-  border: 2px solid var(--hair);
+  border: 1px solid var(--hair);
 }
 .note-content th { background: var(--soft); font-weight: 800; }
 .note-content td > p, .note-content th > p { margin: 0; }

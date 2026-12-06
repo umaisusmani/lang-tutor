@@ -11,13 +11,26 @@ import {
   updateTimezone,
 } from '@/lib/services/profile.service';
 import { createClient } from '@/lib/supabase/server';
+import { hasServiceRoleEnv } from '@/lib/supabase/service-role';
 
 /**
  * `error` is a failure to show; `notice` is a neutral message; `pendingEmail`
  * is set when the account exists but its email isn't confirmed yet, which
  * switches the login page to the "enter the code" screen for that address.
  */
-export type AuthState = { error?: string; notice?: string; pendingEmail?: string; success?: boolean } | null;
+export type AuthState = {
+  error?: string;
+  notice?: string;
+  pendingEmail?: string;
+  success?: boolean;
+  /** Which input a validation error belongs to, so a form can mark the right one. */
+  field?: 'current' | 'password' | 'confirmation';
+  /** The address that was submitted. React 19 clears an uncontrolled form after
+   * its action finishes, so a failed attempt would wipe the email field; the
+   * login form feeds this back in as its defaultValue so the learner only has to
+   * retype the password. */
+  email?: string;
+} | null;
 
 /**
  * This request's own origin, for links that email or OAuth providers send the
@@ -59,7 +72,10 @@ export async function signIn(_prev: AuthState, formData: FormData): Promise<Auth
         notice: "Your email isn't confirmed yet. Enter the code we just sent you.",
       };
     }
-    return { error: error.message };
+    const message = error.code === 'invalid_credentials'
+      ? "That email and password don't match. Check them, or use Forgot password."
+      : error.message;
+    return { error: message, email };
   }
 
   revalidatePath('/', 'layout');
@@ -79,7 +95,7 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
     options: { emailRedirectTo: `${await getOrigin()}/auth/confirm` },
   });
 
-  if (error) return { error: error.message };
+  if (error) return { error: error.message, email };
 
   // With "Confirm email" on in the Supabase project there is no session yet:
   // the account exists (the on_auth_user_created trigger already made the
@@ -171,13 +187,13 @@ export async function signOut() {
 export async function requestPasswordReset(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const email = String(formData.get('email') ?? '').trim();
   if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return { error: 'Enter a valid email address.' };
+    return { error: 'Enter a valid email address.', email };
   }
   const supabase = await createClient();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${await getOrigin()}/auth/callback?next=${encodeURIComponent('/login/reset?mode=update')}`,
   });
-  if (error) return { error: 'Could not send the reset email. Please try again in a few minutes.' };
+  if (error) return { error: 'Could not send the reset email. Please try again in a few minutes.', email };
   return { notice: 'If an account uses that address, a password reset link is on its way. Check your inbox and spam folder.' };
 }
 
@@ -218,4 +234,73 @@ export async function saveLevel(level: string) {
   if (!userId) return;
 
   await updateCefrLevel(userId, level);
+}
+
+/** Providers the signed-in account can sign in with ("email", "google", ...). */
+export async function getSignInMethods(): Promise<string[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  const providers = data.user?.app_metadata?.providers;
+  return Array.isArray(providers) ? providers.filter((p): p is string => typeof p === 'string') : [];
+}
+
+/**
+ * Changes the password of a signed-in email/password account. The current
+ * password is re-checked first: a stolen or left-open session shouldn't be
+ * enough to lock the real owner out.
+ */
+export async function changePassword(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const current = String(formData.get('current') ?? '');
+  const password = String(formData.get('password') ?? '');
+  const confirmation = String(formData.get('confirmation') ?? '');
+
+  if (!current) return { error: 'Enter your current password.', field: 'current' };
+  if (password.length < 6 || password.length > 128) return { error: 'Use a new password between 6 and 128 characters.', field: 'password' };
+  if (password !== confirmation) return { error: 'The new passwords do not match.', field: 'confirmation' };
+  if (password === current) return { error: 'Choose a password different from the current one.', field: 'password' };
+
+  const supabase = await createClient();
+  const { data, error: userError } = await supabase.auth.getUser();
+  if (userError || !data.user?.email) return { error: 'Your session has expired. Sign in again.' };
+  if (!data.user.app_metadata?.providers?.includes('email')) {
+    return { error: 'This account signs in with Google, so it has no password to change.' };
+  }
+
+  const { error: verifyError } = await supabase.auth.signInWithPassword({ email: data.user.email, password: current });
+  if (verifyError) return { error: 'Your current password is wrong.', field: 'current' };
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { error: error.message };
+  return { success: true, notice: 'Your password has been changed.' };
+}
+
+/**
+ * Permanently deletes the signed-in account and everything it owns (the
+ * database cascades from auth.users). Needs the service-role key because
+ * removing an auth user is an admin API call. The learner has to type DELETE,
+ * so a stray tap can't end an account.
+ */
+export async function deleteAccount(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  if (String(formData.get('confirm') ?? '').trim() !== 'DELETE') {
+    return { error: 'Type DELETE in capital letters to confirm.' };
+  }
+  const userId = await getCurrentUserId();
+  if (!userId) return { error: 'Your session has expired. Sign in again.' };
+  if (!hasServiceRoleEnv()) return { error: 'Account deletion is not available right now.' };
+
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+  try {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/admin/users/${userId}`, {
+      method: 'DELETE',
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    if (!response.ok) return { error: 'Could not delete the account. Please try again.' };
+  } catch {
+    return { error: 'Could not reach the server. Check your connection and try again.' };
+  }
+
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  revalidatePath('/', 'layout');
+  redirect('/login');
 }

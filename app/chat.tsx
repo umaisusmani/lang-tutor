@@ -11,24 +11,27 @@ import {
   ChatWelcome,
   type ExplanationRequest,
 } from '@/app/components/chat/chat-content';
+import { InstallBanner } from '@/app/components/install-banner';
 import { ToolsLauncher, type ToolsLauncherHandle } from '@/app/components/tools-launcher';
 import { useConfirm } from '@/app/components/confirm-modal';
-import { SiteHeader } from '@/app/components/site-header';
+import { Icon } from '@/app/components/icon';
+import { ChatBar } from '@/app/components/chat-bar';
+import { BottomNav, SiteHeader } from '@/app/components/site-header';
+import { createNoteCategoryAction, saveGrammarNoteAction, saveVocabAction } from '@/app/vocab/actions';
 import { notifyError } from '@/app/components/toaster';
 import { QuotaBanner } from '@/app/components/quota-banner';
 import { useQuota } from '@/app/hooks/use-quota';
 import { useStickToBottom } from '@/app/hooks/use-stick-to-bottom';
 import type { QuotaStatus } from '@/lib/quota';
 import { useTheme } from '@/app/hooks/use-theme';
-import { createNoteCategoryAction, listNoteCategoriesAction, saveGrammarNoteAction, saveVocabAction } from '@/app/vocab/actions';
 import type { LangTutorUIMessage } from '@/lib/chat-types';
 import type { Starter } from '@/lib/constants';
 import type { WordGloss } from '@/lib/gloss';
 import { lowercaseTargetText } from '@/lib/language-case';
+import type { Conversation, VocabSource } from '@/lib/types/db';
 import type { PersonaProfile } from '@/lib/personas';
 import type { CefrLevel } from '@/lib/prompts';
 import { sentenceContaining } from '@/lib/text';
-import type { Conversation, NoteCategory, VocabSource } from '@/lib/types/db';
 
 const LEVEL_COOKIE = 'cefr_level';
 
@@ -67,7 +70,7 @@ export default function Chat({
   const [level, setLevel] = useState<CefrLevel>(initialLevel);
   const router = useRouter();
   const confirm = useConfirm();
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const { quota, accept: acceptQuota, refresh: refreshQuota } = useQuota(initialQuota);
   const remaining = quota.remaining;
   const toolsLauncherRef = useRef<ToolsLauncherHandle>(null);
@@ -81,7 +84,6 @@ export default function Chat({
   // Words the learner ticked during this session -- the only part of "is this
   // saved" that's genuinely local state. Everything else is derived below.
   const [locallySaved, setLocallySaved] = useState<ReadonlySet<string>>(() => new Set<string>());
-  const [noteCategories, setNoteCategories] = useState<NoteCategory[]>([]);
   const conversationId = useRef(initialConversationId);
   const { messages, sendMessage, status, error, stop } = useChat<LangTutorUIMessage>({
     messages: initialMessages,
@@ -102,14 +104,6 @@ export default function Chat({
       if (part.type === 'data-notice') notifyError(part.data.message, part.data.source);
     },
   });
-
-  useEffect(() => {
-    let active = true;
-    void listNoteCategoriesAction().then((categories) => {
-      if (active) setNoteCategories(categories);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, []);
 
   useEffect(() => {
     const id = messages
@@ -301,21 +295,24 @@ export default function Chat({
   return (
     // The header sits outside the 860px column, on its own 1080px track (see
     // SiteHeader) -- wider chrome, same readable line length for replies.
-    <div className="bg-paper bg-dotted text-ink flex h-dvh min-h-[400px] flex-col items-center overflow-hidden px-[18px]">
+    <div className="bg-paper text-ink flex h-dvh min-h-[400px] flex-col items-center overflow-hidden">
       <SiteHeader
         level={level}
         onLevelChange={handleLevelChange}
         userEmail={userEmail}
         userName={userName}
-        conversations={conversations}
-        conversationId={conversationId.current}
-        remaining={remaining}
-        messageCap={messageCap}
-        resetsAt={quota.resetsAt}
         theme={theme}
-        onThemeToggle={toggleTheme}
+        onThemeChange={setTheme}
         activePage="chat"
         dueCount={dueCount}
+        onOpenTools={() => openLearningPanel()}
+      />
+      {messages.length >= 2 && <div className="w-full px-3 pt-2"><InstallBanner /></div>}
+      <ChatBar
+        persona={persona}
+        signedIn={userEmail !== null}
+        conversations={conversations}
+        conversationId={conversationId.current}
       />
 
       <div className="relative flex min-h-0 w-full max-w-[1240px] flex-1 justify-center">
@@ -326,8 +323,6 @@ export default function Chat({
                 {messages.length === 0 ? (
                   <ChatWelcome
                     level={level}
-                    remaining={remaining}
-                    signedIn={userEmail !== null}
                     starters={starters}
                     disabled={capped || busy}
                     persona={persona}
@@ -348,16 +343,12 @@ export default function Chat({
                       setOpenPanel((current) => ({ ...current, [key]: !current[key] }))
                     }
                     onSaveWord={saveWord}
-                    noteCategories={noteCategories}
                     onSaveGrammarNote={async (note, exampleSentence, categoryName) => {
                       let categoryId: string | null = null;
                       if (categoryName) {
                         const created = await createNoteCategoryAction(categoryName);
                         if (!created.ok || !created.category) return { ok: false };
-                        const category = created.category;
-                        categoryId = category.id;
-                        setNoteCategories((current) => current.some((item) => item.id === category.id)
-                          ? current : [...current, category].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })));
+                        categoryId = created.category.id;
                       }
                       return saveGrammarNoteAction(note, exampleSentence, categoryId);
                     }}
@@ -370,9 +361,9 @@ export default function Chat({
               <button
                 type="button"
                 onClick={() => scrollToBottom('smooth')}
-                className="border-line bg-panel hover:bg-yellow hover:text-on-bright absolute bottom-3 left-1/2 flex min-h-11 -translate-x-1/2 items-center animate-[fade-rise_160ms_ease-out] rounded-full border-2 px-3.5 font-mono text-[11px] shadow-[3px_3px_0_var(--line)]"
+                className="border-hair bg-panel text-ink hover:bg-soft shadow-float absolute bottom-3 left-1/2 flex min-h-11 -translate-x-1/2 items-center gap-1.5 animate-[fade-rise_160ms_ease-out] rounded-md border px-3.5 text-sm font-semibold"
               >
-                ↓ new message
+                <Icon name="down" size={16} /> New message
               </button>
             )}
           </div>
@@ -382,6 +373,9 @@ export default function Chat({
             busy={busy}
             capped={capped}
             hideInput={cappedByUser}
+            remaining={remaining}
+            messageCap={messageCap}
+            signedIn={userEmail !== null}
             quotaNotice={
               <QuotaBanner
                 quota={quota}
@@ -399,6 +393,9 @@ export default function Chat({
         </div>
 
         <ToolsLauncher
+          hideButton
+          dock
+          onPutInChat={setInput}
           ref={toolsLauncherRef}
           messages={messages}
           level={level}
@@ -415,6 +412,7 @@ export default function Chat({
           }}
         />
       </div>
+      {userEmail !== null && <BottomNav activePage="chat" dueCount={dueCount} placement="flow" />}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { activeLanguage } from '@/lib/languages';
 
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/app/components/button';
-import { Pill } from '@/app/components/pill';
+import { Icon } from '@/app/components/icon';
 import { gradeCardAction, undoReviewAction, type DiscoverCard as DiscoverWord, type SessionCard } from '@/app/vocab/actions';
 import { DiscoverCard, useDiscoverMeanings } from '@/app/vocab/discover-card';
 import type { ReviewSummary } from '@/lib/review-session';
@@ -197,9 +197,36 @@ export function FlashcardSession({
     <div
       ref={surfaceRef}
       tabIndex={-1}
-      aria-label="Vocabulary review"
-      className="flex flex-col gap-5 outline-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Word review"
+      className="bg-paper fixed inset-0 z-30 overflow-y-auto outline-none"
       onKeyDown={(event) => {
+        // The review covers the page, so Tab must not wander into the (hidden)
+        // header and nav behind it: wrap at both ends.
+        if (event.key === 'Tab') {
+          const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ));
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (first && last) {
+            if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) {
+              event.preventDefault();
+              last.focus();
+            } else if (!event.shiftKey && document.activeElement === last) {
+              event.preventDefault();
+              first.focus();
+            }
+          }
+          return;
+        }
+        if ((event.key === 'z' || event.key === 'Z') && !event.repeat && !event.ctrlKey && !event.metaKey && undoSnapshot && !saving
+          && !(event.target instanceof HTMLInputElement && event.target.type !== 'checkbox')) {
+          event.preventDefault();
+          void handleUndo();
+          return;
+        }
         if (current?.kind !== 'review' || event.repeat || saving || needsReload) return;
         const target = event.target as HTMLElement;
         if (target.isContentEditable || target.closest('[contenteditable="true"], textarea, select')
@@ -213,28 +240,35 @@ export function FlashcardSession({
         }
       }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-2xl">{extra ? 'Practice' : 'Vocabulary review'}</h2>
-          <p className="text-ink-2 text-sm" role="status">
-            {completed} of {total} cards · {remaining} left
-          </p>
-          {queue.some((item) => item.kind === 'review' && (item.card.schedule.state === 1 || item.card.schedule.state === 3))
-            && <p className="text-ink-2 text-sm">Learning cards return until they graduate. You can end review and come back when they are due.</p>}
-          {extra && <p className="text-ink-2 text-sm">Practising ahead: nothing here is due yet.</p>}
+      <div className="mx-auto flex w-full max-w-[680px] flex-col gap-5 px-4 py-4 sm:py-6">
+      <div className="flex items-center gap-3">
+        {!dueComplete ? (
+          <Button variant="ghost" type="button" disabled={saving} onClick={finishEarly} className="gap-1.5 !px-2.5">
+            <Icon name="x" size={18} /> End review
+          </Button>
+        ) : <span className="w-11" />}
+        <div role="progressbar" aria-label="Review progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed}
+          className="bg-soft h-2 min-w-0 flex-1 overflow-hidden rounded-full">
+          <div className="bg-ink h-full rounded-full transition-[width] duration-300 ease-out"
+            style={{ width: `${total ? (completed / total) * 100 : 100}%` }} />
         </div>
-        <div className="flex flex-wrap gap-2">
-          {undoSnapshot && <Button variant="secondary" type="button" disabled={saving} onClick={() => void handleUndo()}>Undo last rating</Button>}
-          {!dueComplete && <Button variant="secondary" type="button" disabled={saving} onClick={finishEarly}>End review</Button>}
-        </div>
+        {undoSnapshot ? (
+          <Button variant="ghost" type="button" disabled={saving} onClick={() => void handleUndo()} className="gap-1.5 !px-2.5">
+            <Icon name="undo" size={18} /> Undo last rating <kbd aria-hidden="true" className="border-hair text-ink-2 hidden rounded border px-1.5 text-xs sm:inline">Z</kbd>
+          </Button>
+        ) : <span className="hidden w-11 sm:block" />}
       </div>
-      {undoError && <p className="border-line bg-orange text-on-bright rounded-xl border-2 p-3" role="alert">{undoError}</p>}
-      <div role="progressbar" aria-label="Review progress" aria-valuemin={0} aria-valuemax={total} aria-valuenow={completed}
-        className="border-line bg-panel h-3 w-full overflow-hidden rounded-full border-2">
-        <div className={`bg-yellow h-full transition-[width] duration-300 ease-out ${completed > 0 ? 'border-line border-r-2' : ''}`}
-          style={{ width: `${total ? (completed / total) * 100 : 100}%` }} />
+      <div className="text-center">
+        <h2 className="sr-only">{extra ? 'Practice' : 'Word review'}</h2>
+        <p className="text-ink-2 text-sm" role="status">
+          {completed} of {total} cards · {remaining} left
+        </p>
+        {queue.some((item) => item.kind === 'review' && (item.card.schedule.state === 1 || item.card.schedule.state === 3))
+          && <p className="text-ink-2 text-sm">Learning cards return until they graduate. You can end review and come back when they are due.</p>}
+        {extra && <p className="text-ink-2 text-sm">Practising ahead: nothing here is due yet.</p>}
       </div>
-      {dueComplete ? <div className="border-line bg-panel mx-auto flex w-full max-w-[600px] flex-col gap-4 rounded-2xl border-2 p-6 shadow-[3px_3px_0_var(--line)]" role="status">
+      {undoError && <p className="border-accent bg-panel text-accent-ink rounded-lg border p-3" role="alert">{undoError}</p>}
+      {dueComplete ? <div className="border-hair bg-panel mx-auto flex w-full max-w-[600px] flex-col gap-4 rounded-lg border p-6" role="status">
         <h3 className="font-display text-3xl">All due words done.</h3>
         <p>{summary.reviewed} {summary.reviewed === 1 ? 'word' : 'words'} reviewed and saved.</p>
         {summary.added > 0 && <p>{summary.added} new {summary.added === 1 ? 'word' : 'words'} added.</p>}
@@ -247,19 +281,19 @@ export function FlashcardSession({
           <Button variant="secondary" onClick={() => onFinish(summary)}>Back to my words</Button>
         </div>
       </div> : current?.kind === 'discover' ? <div className="flex flex-col gap-2">
-        <p className="text-ink-2 text-center font-mono text-xs">Optional new word. It doesn&apos;t count towards your review.</p>
+        <p className="text-ink-2 text-center text-xs">Optional new word. It doesn&apos;t count towards your review.</p>
         <DiscoverCard key={current.word.lemma} word={current.word} meaning={meanings[current.word.lemma]}
         loading={meaningsLoading} loadError={meaningsError} onRetry={() => void retry()}
         onSkip={(lemma) => { setUndoSnapshot(null); onSkip(lemma); advance(summary); }}
         onAdded={() => { setUndoSnapshot(null); advance({ ...summary, added: summary.added + 1 }); }} />
       </div> : (
-      <div key={card?.id} className="border-line bg-panel mx-auto flex min-h-[300px] w-full max-w-[600px] animate-[fade-rise_180ms_ease-out] flex-col gap-6 rounded-2xl border-2 p-5 shadow-[3px_3px_0_var(--line)] sm:p-7">
+      <div key={card?.id} className="border-hair bg-panel mx-auto flex min-h-[320px] w-full animate-[fade-rise_180ms_ease-out] flex-col gap-6 rounded-lg border p-5 sm:p-8">
         <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-          <p className="text-ink-3 text-sm">{reverse ? `Recall the ${activeLanguage.name} word` : 'Recall the English meaning'}</p>
-          <p className="font-display text-4xl leading-tight break-words">{reverse ? card?.translation : card?.lemma}</p>
+          <p className="text-ink-2 text-sm">{reverse ? `Recall the ${activeLanguage.name} word` : 'Recall the English meaning'}</p>
+          <p className="font-display text-5xl leading-tight break-words">{reverse ? card?.translation : card?.lemma}</p>
           {!reverse && card?.exampleSentence && (
-            <label className="text-ink-2 flex items-center gap-2 text-sm">
-              <input type="checkbox" className="accent-[var(--accent)]" checked={showSentence} onChange={(event) => {
+            <label className="text-ink-2 flex min-h-11 items-center gap-2 text-sm">
+              <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={showSentence} onChange={(event) => {
                 setShowSentence(event.target.checked);
                 try { localStorage.setItem(SENTENCE_KEY, event.target.checked ? '1' : '0'); } catch {}
               }} />
@@ -268,21 +302,21 @@ export function FlashcardSession({
           )}
           {!reverse && showSentence && !shownAt && card?.exampleSentence && <p className="text-ink-2 italic">{maskTarget(card.exampleSentence, card.lemma)}</p>}
           {shownAt && (
-            <div className="border-hair flex w-full animate-[fade-rise_180ms_ease-out] flex-col gap-3 border-t-2 pt-5" role="status">
+            <div className="border-hair flex w-full animate-[fade-rise_180ms_ease-out] flex-col gap-3 border-t pt-5" role="status">
               <p className="text-2xl font-semibold">{reverse ? card?.lemma : card?.translation}</p>
               {card?.exampleSentence && (
                 <p className="text-ink-2 italic">{card?.exampleSentence}</p>
               )}
               {card?.exampleSentence && card.exampleTranslation && (
-                <p className="text-ink-3 font-mono text-sm">{card.exampleTranslation}</p>
+                <p className="text-ink-2 text-sm">{card.exampleTranslation}</p>
               )}
             </div>
           )}
         </div>
         {error && (
-          <div className="border-line bg-orange text-on-bright rounded-xl border-2 p-3" role="alert">
+          <div className="border-accent bg-panel text-accent-ink rounded-lg border p-3" role="alert">
             <p>{error}</p>
-            {needsReload && <Pill type="button" onClick={onReload} hitArea className="mt-2">Reload review</Pill>}
+            {needsReload && <Button type="button" variant="secondary" size="sm" onClick={onReload} className="mt-2">Reload review</Button>}
           </div>
         )}
         {!shownAt ? (
@@ -296,8 +330,8 @@ export function FlashcardSession({
               {BUTTONS.map(({ grade: rating, label, help }) => (
                 <button key={rating} type="button" disabled={saving || needsReload}
                   onClick={(event) => void handleGrade(rating, event.timeStamp)}
-                  className={`border-line flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl border-2 px-2 py-3 disabled:opacity-50 ${rating === Grades.Good ? 'bg-yellow text-on-bright shadow-[3px_3px_0_var(--line)] transition-transform hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_var(--line)]' : 'bg-panel hover:bg-soft cursor-pointer'}`}>
-                  <span className="font-bold"><kbd className="font-mono text-xs">{rating}</kbd> {label}</span>
+                  className={`flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-md border px-2 py-3 transition-colors disabled:cursor-default disabled:opacity-50 ${rating === Grades.Good ? 'bg-yellow hover:bg-yellow-hover text-on-bright border-transparent' : 'border-control bg-panel hover:bg-soft text-ink'}`}>
+                  <span className="flex items-center gap-2 font-bold"><kbd className="border-control inline-flex h-6 min-w-6 items-center justify-center rounded-sm border px-1 text-xs font-semibold">{rating}</kbd> {label}</span>
                   <span className="text-xs">{help}</span>
                   <span className="text-sm">{intervals && shownAt && (() => {
                     const interval = formatInterval(shownAt, intervals[rating]);
@@ -308,10 +342,11 @@ export function FlashcardSession({
             </div>
           </div>
         )}
-        <p className="text-ink-3 text-center text-xs" role="status">
+        <p className="text-ink-2 text-center text-sm" role="status">
           {saving ? 'Saving review…' : 'Shortcuts: Space or Enter to reveal; 1–4 to rate from anywhere in the review.'}
         </p>
       </div>)}
+      </div>
     </div>
   );
 }

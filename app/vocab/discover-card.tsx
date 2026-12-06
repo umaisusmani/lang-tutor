@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { Icon } from '@/app/components/icon';
 import { Button } from '@/app/components/button';
 import { addStarterWordAction, previewStarterWordsAction, type DiscoverCard as DiscoverWord } from '@/app/vocab/actions';
 
@@ -79,25 +80,25 @@ export function DiscoverCard({ word, meaning, loading, loadError, onRetry, onSki
     }
   }
 
-  return <div className="border-line bg-panel mx-auto flex min-h-[300px] w-full max-w-[600px] animate-[fade-rise_180ms_ease-out] flex-col gap-5 rounded-2xl border-2 p-6 shadow-[3px_3px_0_var(--line)]">
+  return <div className="border-hair bg-panel mx-auto flex min-h-[300px] w-full max-w-[600px] animate-[fade-rise_180ms_ease-out] flex-col gap-5 rounded-lg border p-6">
     <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-      <p className="text-ink-3 font-mono text-xs uppercase tracking-wider">New word</p>
+      <p className="text-ink-3 text-xs tracking-wider">New word</p>
       <h3 className="font-display text-4xl break-words">{word.lemma}</h3>
-      <p className="font-mono text-xl font-semibold" role="status">{meaning || (loading ? 'Loading meaning…' : 'Meaning unavailable')}</p>
+      <p className="text-xl font-semibold" role="status">{meaning || (loading ? 'Loading meaning…' : 'Meaning unavailable')}</p>
       {!meaning?.trim() && !loading && <input aria-label="Meaning" placeholder="Type your own meaning" maxLength={500}
         value={ownMeaning} onChange={(event) => setOwnMeaning(event.target.value)}
-        className="border-line bg-panel w-full max-w-sm rounded-xl border-2 px-3 py-2 text-center" />}
+        className="border-hair bg-panel w-full max-w-sm rounded-lg border px-3 py-2 text-center" />}
       <p>{word.example}</p>
-      <p className="text-ink-2 font-mono text-sm">{word.exampleTranslation}</p>
+      <p className="text-ink-2 text-sm">{word.exampleTranslation}</p>
     </div>
-    {loadError && !meaning && <p role="alert" className="text-ink rounded-xl border-2 border-orange p-3">
+    {loadError && !meaning && <p role="alert" className="text-ink rounded-lg border border-orange p-3">
       Could not load the meaning. <button type="button" className="font-bold underline" onClick={onRetry}>try again</button>
     </p>}
-    {saveError && <p role="alert" className="text-ink rounded-xl border-2 border-orange p-3">Could not add this word. Please try again.</p>}
+    {saveError && <p role="alert" className="text-ink rounded-lg border border-orange p-3">Could not add this word. Please try again.</p>}
     <div className="flex flex-wrap justify-center gap-3">
       <Button variant="primary" type="button" disabled={!chosenMeaning || saving} onClick={() => void add()}>
         {saving ? 'Adding…' : 'Add to my words'}
-        {added && <span aria-hidden="true" className="animate-[fade-rise_160ms_ease-out]">✓</span>}
+        {added && <Icon name="check" size={16} className="animate-[fade-rise_160ms_ease-out]" />}
       </Button>
       <Button variant="secondary" type="button" disabled={saving} onClick={() => onSkip(word.lemma)}>{skipLabel}</Button>
     </div>

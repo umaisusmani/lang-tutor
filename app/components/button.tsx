@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ComponentProps } from 'react';
 
 type ButtonStyle = {
-  variant?: 'primary' | 'secondary' | 'dark' | 'danger';
+  variant?: 'primary' | 'secondary' | 'dark' | 'danger' | 'ghost';
   size?: 'sm' | 'md' | 'lg';
 };
 
@@ -11,12 +11,19 @@ type ButtonProps = ButtonStyle & (
   | ({ href?: never } & ComponentProps<'button'>)
 );
 
-const base = 'inline-flex items-center justify-center gap-2 rounded-full border-2 border-line cursor-pointer disabled:cursor-default';
+// Flat and quiet: a 6px radius, a 1px border and a colour change on hover. No
+// offset shadows, no translate-on-press; the only elevation in the app is the
+// single soft --shadow-float on things that actually float (menus, dialogs).
+// Every variant keeps a 1px border so a swap never changes the box size.
+const base = 'inline-flex items-center justify-center gap-2 rounded-md border font-semibold no-underline cursor-pointer transition-colors duration-120 ease-out disabled:cursor-default disabled:opacity-50';
 const styles = {
-  primary: 'bg-yellow text-on-bright font-display tracking-[0.04em] shadow-[3px_3px_0_var(--line)] transition-[transform,box-shadow] duration-120 ease-out hover:translate-x-px hover:translate-y-px hover:shadow-[2px_2px_0_var(--line)] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none disabled:opacity-50',
-  secondary: 'bg-panel text-ink font-bold transition-[transform,box-shadow] duration-120 ease-out hover:shadow-[3px_3px_0_var(--line)] hover:-translate-x-px hover:-translate-y-px active:translate-x-0 active:translate-y-0 active:shadow-none disabled:opacity-50',
-  dark: 'bg-ink text-paper font-display tracking-[0.04em] transition-colors hover:bg-accent hover:text-on-accent disabled:cursor-default disabled:opacity-40',
-  danger: 'bg-orange text-on-bright font-bold transition-transform hover:shadow-[3px_3px_0_var(--line)] hover:-translate-x-px hover:-translate-y-px disabled:opacity-50',
+  primary: 'border-transparent bg-yellow text-on-bright hover:bg-yellow-hover',
+  secondary: 'border-control bg-panel text-ink hover:bg-soft',
+  // Quiet: no fill and no outline until hovered. For toolbars and icon buttons.
+  ghost: 'border-transparent bg-transparent text-ink-2 hover:bg-soft hover:text-ink',
+  dark: 'border-transparent bg-ink text-paper hover:bg-accent hover:text-on-accent disabled:opacity-40',
+  // Outlined, not filled: a destructive action should be findable, not shouting.
+  danger: 'border-accent bg-transparent text-accent-ink hover:bg-accent hover:text-on-accent',
 };
 
 export function buttonClassName(variant: NonNullable<ButtonStyle['variant']> = 'primary', size: NonNullable<ButtonStyle['size']> = 'md', extra?: string) {
@@ -25,11 +32,13 @@ export function buttonClassName(variant: NonNullable<ButtonStyle['variant']> = '
         'min-h-11',
         /(?:^|\s)px-/.test(extra ?? '') ? '' : 'px-3',
         /(?:^|\s)py-/.test(extra ?? '') ? '' : 'py-[5px]',
-        /(?:^|\s)text-(?:xs|sm|base|lg|xl|\d|\[)/.test(extra ?? '') ? '' : 'text-[15px]',
+        /(?:^|\s)text-(?:xs|sm|base|lg|xl|\d|\[)/.test(extra ?? '') ? '' : 'text-base',
       ].filter(Boolean).join(' ')
     : size === 'sm'
-      ? `min-h-9 px-4 py-1.5 ${variant === 'primary' ? 'text-base' : 'text-sm'}`
-      : `min-h-11 px-4 py-3 ${size === 'lg' ? 'text-xl' : 'text-base'}`;
+      ? 'min-h-11 px-3 py-1.5 text-sm sm:min-h-9'
+      : size === 'lg'
+        ? 'min-h-12 px-5 py-3 text-lg'
+        : 'min-h-11 px-4 py-2.5 text-base';
   return [base, styles[variant], sizeClass, extra].filter(Boolean).join(' ');
 }
 

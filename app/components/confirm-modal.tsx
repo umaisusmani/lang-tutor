@@ -106,18 +106,18 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         onClick={(e) => {
           if (e.target === e.currentTarget) settle(false);
         }}
-        className="border-line bg-panel text-ink m-auto w-[min(92vw,400px)] rounded-[18px] border-2 p-0 shadow-[4px_4px_0_var(--line)] backdrop:bg-black/45"
+        className="border-hair bg-panel text-ink m-auto w-[min(92vw,400px)] rounded-lg border p-0 shadow-float backdrop:bg-black/45"
       >
         <div className="flex flex-col gap-3 p-6">
           <h2
             id={titleId}
-            className="font-display text-[28px] leading-none font-black tracking-[0.02em]"
+            className="font-display text-3xl leading-none"
           >
             {options.title}
           </h2>
 
           {options.description && (
-            <div id={descriptionId} className="text-ink-2 text-[14px] leading-relaxed">
+            <div id={descriptionId} className="text-ink-2 text-sm leading-relaxed">
               {options.description}
             </div>
           )}

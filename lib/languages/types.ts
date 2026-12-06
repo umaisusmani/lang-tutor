@@ -27,9 +27,13 @@ export interface LanguagePack<
   appName: string;
   appDescription: string;
   themeColor: string;
+  /** Browser-chrome colour in dark mode (the <meta name="theme-color"> dark variant). */
+  themeColorDark: string;
   backgroundColor: string;
   pwaIconColors: { background: string; ink: string };
-  displayFace: 'londrina-solid' | 'baloo-2';
+  /** 'bricolage-condensed' is the UI face squeezed along its width axis; 'baloo-2'
+   * is a separate rounded display face (Turkish). */
+  displayFace: 'bricolage-condensed' | 'baloo-2';
   composerPlaceholder: string;
   chatWelcomeHeading: { beforeAccent: string; accent: string; afterAccent: string };
   sendButtonLabel: string;

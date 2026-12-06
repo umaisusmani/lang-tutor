@@ -16,7 +16,7 @@ test('a Turkish lemma saved on the server shows as saved in search results', asy
   render(<AddWord savedLemmas={new Set(['ışık'])} onAdded={vi.fn()} />);
   await userEvent.setup().type(screen.getByRole('combobox', { name: 'Search for a word' }), 'ışık');
 
-  const option = await screen.findByRole('option', { name: /IŞIK.*saved/ });
-  expect(within(option).getByText('✓ saved')).toBeInTheDocument();
+  const option = await screen.findByRole('option', { name: /IŞIK.*Saved/ });
+  expect(within(option).getByText('Saved')).toBeInTheDocument();
   expect(option).toHaveAttribute('aria-disabled', 'true');
 });

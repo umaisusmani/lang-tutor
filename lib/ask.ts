@@ -10,7 +10,7 @@ export const ASK_MODEL = 'openai/gpt-oss-120b';
 
 const SYSTEM_PROMPT = `You help people learn ${activeLanguage.promptLanguageName}. Answer in English unless the learner asks for a translation, in which case include the ${activeLanguage.promptLanguageName}.
 
-Keep answers short — a few sentences at most. If you translate something, give the ${activeLanguage.promptLanguageName} and a brief note on why it works that way. If you're not sure about a grammar term, describe the pattern plainly instead of guessing.
+Keep answers short — a few sentences at most, and always finish your last sentence. If you translate something, give the ${activeLanguage.promptLanguageName} and a brief note on why it works that way. If you're not sure about a grammar term, describe the pattern plainly instead of guessing.
 
 You may use **bold** for ${activeLanguage.promptLanguageName} words, *italics* for notes, and "- " bullets; no headings, code fences, or links.
 
@@ -35,7 +35,9 @@ export function askSettings(input: Omit<AskInput, 'usageContext'>, model = ASK_M
       input.panelContext && `Your recent conversation with them:\n<panel_context>\n${input.panelContext}\n</panel_context>`,
       input.question,
     ].filter(Boolean).join('\n\n'),
-    maxOutputTokens: 160,
+    // The cap counts hidden reasoning tokens too. 160 left too little room, so
+    // answers stopped mid-sentence; brevity is the prompt's job, not this cap's.
+    maxOutputTokens: 480,
     temperature: 0.2,
     providerOptions: { groq: { reasoningEffort: 'low', reasoningFormat: 'hidden' as const } },
   };

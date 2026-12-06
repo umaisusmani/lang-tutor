@@ -63,12 +63,12 @@ export function QuotaBanner({
         : <OutOfMessagesGuestCard />;
     }
     return (
-      <div role="status" className="border-line bg-yellow text-on-bright flex flex-col gap-1.5 rounded-xl border-2 px-4 py-3">
+      <div role="status" className="border-hair bg-yellow text-on-bright flex flex-col gap-1.5 rounded-lg border px-4 py-3">
         <p className="font-semibold">You’ve reached your daily limit</p>
         <p className="text-sm">Messages reset on {resetLabel}.</p>
         {!signedIn && (
           <Link href="/login" className={pillClassName({ className: 'self-start min-h-11' })}>
-            Sign in for 35 messages a day →
+            Sign in for 35 messages a day
           </Link>
         )}
       </div>
@@ -78,7 +78,7 @@ export function QuotaBanner({
   if (quota.reason === 'global' || quota.reason === 'unavailable') {
     const unavailable = quota.reason === 'unavailable';
     return (
-      <div role="status" className="border-line bg-yellow text-on-bright flex flex-col gap-1.5 rounded-xl border-2 px-4 py-3">
+      <div role="status" className="border-hair bg-yellow text-on-bright flex flex-col gap-1.5 rounded-lg border px-4 py-3">
         <p className="font-semibold">
           {unavailable ? 'Could not check your message allowance' : 'The tutor has reached today’s shared limit'}
         </p>
@@ -111,18 +111,18 @@ function OutOfMessagesCard({
   onOpenTranslate?: () => void;
 }) {
   return (
-    <div className="border-line bg-panel text-ink flex animate-[fade-rise_160ms_ease-out] flex-col gap-3 rounded-xl border-2 p-5">
+    <div className="border-hair bg-panel text-ink flex animate-[fade-rise_160ms_ease-out] flex-col gap-3 rounded-lg border p-5">
       {persona && (
         <div className="flex items-center gap-2.5">
           <PersonaAvatar persona={persona} size={32} />
           <span className="text-ink-2 text-sm font-semibold">{persona.name}</span>
         </div>
       )}
-      <h2 className="font-display text-[32px] leading-none tracking-[0.02em]">That&apos;s it for today.</h2>
+      <h2 className="font-display text-3xl leading-none">That&apos;s it for today.</h2>
       <p className="text-ink-2 text-sm leading-relaxed">
         Your messages come back on {resetLabel}.
       </p>
-      <p className="text-ink-3 font-mono text-[11px]">
+      <p className="text-ink-3 text-xs">
         Meanwhile: {dueCount > 0 ? `your ${dueCount} due card${dueCount === 1 ? '' : 's'}, ` : ''}saved words and
         Translate don&apos;t use the allowance.
       </p>
@@ -131,7 +131,7 @@ function OutOfMessagesCard({
           variant="primary"
           href="/vocab"
         >
-          {dueCount > 0 ? `Practice ${dueCount} due` : 'Open vocabulary'}
+          {dueCount > 0 ? `Practice ${dueCount} due` : 'Open Words'}
         </Button>
         {onOpenTranslate && (
           <Button
@@ -150,8 +150,8 @@ function OutOfMessagesCard({
 /** The signed-out equivalent: same shape, points at sign-up instead of the tools. */
 function OutOfMessagesGuestCard() {
   return (
-    <div className="border-line bg-panel text-ink flex animate-[fade-rise_160ms_ease-out] flex-col gap-3 rounded-xl border-2 p-5">
-      <h2 className="font-display text-[28px] leading-none tracking-[0.02em]">That&apos;s it for today.</h2>
+    <div className="border-hair bg-panel text-ink flex animate-[fade-rise_160ms_ease-out] flex-col gap-3 rounded-lg border p-5">
+      <h2 className="font-display text-3xl leading-none">That&apos;s it for today.</h2>
       <p className="text-ink-2 text-sm leading-relaxed">
         You&apos;ve used today&apos;s guest messages. Sign up free for a bigger daily allowance, saved chats
         and flashcards.

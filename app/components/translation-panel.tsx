@@ -1,17 +1,19 @@
 'use client';
 
-import { Pill } from '@/app/components/pill';
+import { Button } from '@/app/components/button';
+import { Icon } from '@/app/components/icon';
 
 /**
- * The button that opens a TranslationPanel. Labeled "explain" rather than
- * "translate" -- the translation is the first thing it reveals, not the only
- * thing; "explain grammar" inside the panel goes a level deeper from there.
+ * The button that opens a TranslationPanel. Labeled "Translation": that is the
+ * first thing it reveals, and "Explain grammar" inside the panel goes a level
+ * deeper from there. Quiet (ghost) on purpose: it sits under every reply, so it
+ * must not compete with the reply for attention.
  *
  * `pending` is the placeholder QA asked for: while a reply streams, its
  * translation doesn't exist yet (it's fetched once the reply is complete), so
  * the button sits in its final spot, disabled and pulsing, and turns
- * clickable in place when the translation lands. The old version was a tiny
- * "gloss …" line under the reply that was easy to miss and then vanished.
+ * clickable in place when the translation lands. Same size either way, so
+ * nothing moves when it arrives.
  */
 export function TranslateButton({
   open,
@@ -25,18 +27,19 @@ export function TranslateButton({
   className?: string;
 }) {
   return (
-    <Pill
+    <Button
       type="button"
+      variant="ghost"
+      size="sm"
       onClick={onToggle}
       disabled={pending}
-      muted={pending}
-      hitArea
       aria-expanded={pending ? undefined : open}
-      title={pending ? 'Explaining…' : undefined}
-      className={`flex-none ${pending ? 'animate-pulse' : ''} ${className ?? ''}`}
+      title={pending ? 'Translating…' : undefined}
+      className={`flex-none gap-1.5 !px-2.5 ${open && !pending ? '!bg-soft !text-ink' : ''} ${pending ? 'animate-pulse' : ''} ${className ?? ''}`}
     >
-      {open && !pending ? 'hide' : 'explain'}
-    </Pill>
+      <Icon name="eye" size={16} />
+      {open && !pending ? 'Hide' : 'Translation'}
+    </Button>
   );
 }
 
@@ -91,7 +94,7 @@ function ExplanationText({ text, explaining }: { text: string; explaining: boole
   }
 
   return (
-    <div className="text-explain-ink flex flex-col gap-1.5 font-mono text-[12.5px] leading-[1.6]">
+    <div className="text-explain-ink flex flex-col gap-1.5 text-base">
       {blocks.map((block, index) =>
         block.type === 'list' ? (
           <ul key={index} className="list-disc space-y-1.5 pl-5">
@@ -125,34 +128,35 @@ export function TranslationPanel({
   return (
     <div className="gloss-panel" data-open={open} inert={!open}>
       <div>
-        <div className="border-hair bg-soft flex flex-col gap-2 rounded-xl border-2 px-3.5 py-3">
-          <div className="flex items-baseline justify-between gap-3">
+        <div className="border-hair bg-soft flex flex-col gap-2 rounded-lg border px-3.5 py-3">
+          <div className="flex items-start justify-between gap-3">
             {translation ? (
-              <p className="text-ink-2 font-mono text-[11px] leading-relaxed">{translation}</p>
+              <p className="text-ink-2 text-base">{translation}</p>
             ) : (
-              <p className="text-ink-3 font-mono text-[11px]">
+              <p className="text-ink-2 text-sm">
                 No translation was saved for this older message.
               </p>
             )}
 
             {!explanation && (
-              <Pill
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={onExplain}
                 disabled={explaining}
-                muted={explaining}
-                hitArea
-                className="flex-none whitespace-nowrap"
+                className="flex-none gap-1.5 whitespace-nowrap"
               >
-                {explaining ? 'explaining…' : 'explain grammar ↓'}
-              </Pill>
+                <Icon name="book" size={16} />
+                {explaining ? 'Explaining…' : 'Explain grammar'}
+              </Button>
             )}
           </div>
 
           {explanation && (
-            <div className="border-hair flex flex-col gap-1 border-t-2 pt-2">
-              <span className="text-ink-3 font-mono text-[10px] tracking-[0.08em] uppercase">
-                grammar
+            <div className="border-hair flex flex-col gap-1 border-t pt-2">
+              <span className="text-ink-2 text-sm font-semibold">
+                Grammar
               </span>
               <ExplanationText text={explanation} explaining={explaining} />
             </div>

@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import { saveLevel } from '@/app/auth/actions';
-import { SiteHeader } from '@/app/components/site-header';
-import { ToolsLauncher } from '@/app/components/tools-launcher';
+import { BottomNav, SiteHeader, type AppPage } from '@/app/components/site-header';
+import { ToolsLauncher, type ToolsLauncherHandle } from '@/app/components/tools-launcher';
 import { notifyError } from '@/app/components/toaster';
 import { useQuota } from '@/app/hooks/use-quota';
 import { useTheme } from '@/app/hooks/use-theme';
@@ -15,7 +15,7 @@ import { lowercaseTargetText } from '@/lib/language-case';
 import type { CefrLevel } from '@/lib/prompts';
 import type { QuotaStatus } from '@/lib/quota';
 import { sentenceContaining } from '@/lib/text';
-import type { Conversation, VocabSource } from '@/lib/types/db';
+import type { VocabSource } from '@/lib/types/db';
 
 /** The header for the pages that aren't the chat (/vocab and /notes): the same
  * SiteHeader, with the level and theme state the chat page keeps for itself. */
@@ -23,7 +23,6 @@ export function PageHeader({
   initialLevel,
   userEmail,
   userName,
-  conversations,
   activePage,
   dueCount,
   initialQuota,
@@ -32,8 +31,7 @@ export function PageHeader({
   initialLevel: CefrLevel;
   userEmail: string | null;
   userName: string | null;
-  conversations: Conversation[];
-  activePage: 'chat' | 'vocab' | 'notes';
+  activePage: AppPage | null;
   dueCount: number;
   initialQuota: QuotaStatus;
   initialSavedLemmas: string[];
@@ -41,8 +39,9 @@ export function PageHeader({
   const [level, setLevel] = useState<CefrLevel>(initialLevel);
   const [locallySaved, setLocallySaved] = useState<ReadonlySet<string>>(() => new Set());
   const { quota, accept, refresh } = useQuota(initialQuota);
-  const { theme, toggleTheme } = useTheme();
+  const { theme, setTheme } = useTheme();
   const router = useRouter();
+  const toolsRef = useRef<ToolsLauncherHandle>(null);
   const savedLemmas = new Set([...initialSavedLemmas, ...locallySaved].map((lemma) => lowercaseTargetText(lemma)));
 
   async function saveWord(entry: WordGloss[number], source: VocabSource, sourceText: string) {
@@ -78,16 +77,14 @@ export function PageHeader({
       onLevelChange={handleLevelChange}
       userEmail={userEmail}
       userName={userName}
-      conversations={conversations}
-      conversationId={null}
-      remaining={null}
-      messageCap={quota.cap}
       theme={theme}
-      onThemeToggle={toggleTheme}
+      onThemeChange={setTheme}
       activePage={activePage}
       dueCount={dueCount}
+      onOpenTools={userEmail ? () => toolsRef.current?.open() : () => router.push('/login')}
     />
-    <ToolsLauncher canSave isSaved={(lemma) => savedLemmas.has(lowercaseTargetText(lemma))}
+    {userEmail && <BottomNav activePage={activePage} dueCount={dueCount} />}
+    <ToolsLauncher ref={toolsRef} hideButton canSave isSaved={(lemma) => savedLemmas.has(lowercaseTargetText(lemma))}
       onSaveWord={saveWord} quota={quota} onQuotaChange={accept} onQuotaRefresh={refresh}
       level={level} remaining={quota.remaining} onAuthRequired={() => router.push('/login')} />
   </>;

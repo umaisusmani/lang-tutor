@@ -42,11 +42,11 @@ export function AppToaster() {
         unstyled: true,
         classNames: {
           toast:
-            'border-line flex w-full items-center gap-3 rounded-[14px] border-2 px-4 py-3 font-sans text-[14px] font-medium shadow-[3px_3px_0_var(--line)]',
+            'border-hair flex w-full items-center gap-3 rounded-lg border px-4 py-3 font-sans text-sm font-medium shadow-float',
           default: 'bg-panel text-ink',
-          error: 'bg-orange text-on-bright',
+          error: 'border-accent bg-panel text-ink',
           title: 'font-bold',
-          description: 'text-[13px] opacity-80',
+          description: 'text-sm text-ink-2',
         },
       }}
     />

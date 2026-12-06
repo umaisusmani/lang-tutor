@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { Icon } from '@/app/components/icon';
+
 type SelectProps = {
   value: string;
   onValueChange: (value: string) => void;
@@ -17,12 +19,12 @@ type SelectProps = {
 const styles = {
   pill: {
     wrapper: 'relative inline-flex',
-    trigger: 'border-line bg-yellow text-on-bright hover:brightness-105 flex min-h-9 items-center justify-between gap-2 rounded-full border-2 px-3 py-1 font-display text-[13px] font-bold tracking-[0.04em] cursor-pointer',
+    trigger: 'border-control bg-panel text-ink hover:bg-soft flex min-h-11 items-center justify-between gap-2 rounded-md border px-3 py-1 text-base font-bold cursor-pointer',
     list: 'right-0 min-w-max',
   },
   panel: {
     wrapper: 'relative w-full',
-    trigger: 'border-line bg-panel text-ink hover:bg-soft flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border-2 px-3 py-2 text-left font-mono text-xs cursor-pointer',
+    trigger: 'border-control bg-panel text-ink hover:bg-soft flex min-h-11 w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-base cursor-pointer',
     list: 'right-0 left-0',
   },
 };
@@ -113,7 +115,7 @@ export function Select({ value, onValueChange, options, variant, id, className, 
         onKeyDown={onKeyDown}
         className={[style.trigger, selectClassName].filter(Boolean).join(' ')}
       >
-        <span id={valueId}>{selected?.label ?? ''}</span><span aria-hidden="true" className="text-[9px] opacity-60">▾</span>
+        <span id={valueId}>{selected?.label ?? ''}</span><Icon name="down" size={16} className="text-ink-2 flex-none" />
       </button>
       {open && (
         <div
@@ -125,7 +127,7 @@ export function Select({ value, onValueChange, options, variant, id, className, 
           aria-label={ariaLabel}
           aria-activedescendant={`${listId}-option-${activeIndex}`}
           onKeyDown={onKeyDown}
-          className={`border-line bg-panel absolute top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-[14px] border-2 p-1.5 shadow-[3px_3px_0_var(--line)] animate-[fade-rise_160ms_ease-out] ${style.list}`}
+          className={`border-hair bg-panel absolute top-full z-30 mt-1 max-h-64 overflow-y-auto rounded-lg border p-1.5 shadow-float animate-[fade-rise_160ms_ease-out] ${style.list}`}
         >
           {options.map((option, index) => (
             <div
@@ -135,10 +137,10 @@ export function Select({ value, onValueChange, options, variant, id, className, 
               aria-selected={option.value === value}
               onMouseMove={() => setActiveIndex(index)}
               onClick={() => choose(index)}
-              className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 font-mono text-xs ${option.value === value ? 'bg-yellow text-on-bright' : index === activeIndex ? 'bg-soft text-ink' : 'text-ink hover:bg-soft'}`}
+              className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 text-sm ${option.value === value ? 'bg-mark text-ink font-semibold' : index === activeIndex ? 'bg-soft text-ink' : 'text-ink hover:bg-soft'}`}
             >
               {option.label}
-              {option.value === value && <span aria-hidden="true">✓</span>}
+              {option.value === value && <Icon name="check" size={16} />}
             </div>
           ))}
         </div>

@@ -4,19 +4,18 @@ import Link from 'next/link';
 import { useActionState } from 'react';
 import { requestPasswordReset, updatePassword, type AuthState } from '@/app/auth/actions';
 import { Button } from '@/app/components/button';
+import { Field, inputClassName } from '@/app/components/field';
 import { PasswordInput } from '@/app/components/password-input';
 
 export function PasswordResetForm({ updating, invalidLink }: { updating: boolean; invalidLink: boolean }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(updating ? updatePassword : requestPasswordReset, null);
-  const inputClass = 'border-line bg-panel text-ink placeholder:text-ink-3 focus:shadow-[3px_3px_0_var(--line)] rounded-xl border-2 px-4 py-3 text-base outline-none w-full';
-  const fieldLabel = 'text-ink-3 font-mono text-[10px] tracking-[0.08em] uppercase';
   return (
-    <div className="border-line bg-panel flex flex-col gap-3 rounded-xl border-2 p-5">
-      <h1 className="font-display text-[32px] leading-none tracking-[0.02em]">
+    <div className="border-hair bg-panel flex flex-col gap-4 rounded-lg border p-6">
+      <h1 className="font-display text-3xl leading-none">
         {state?.success ? 'Password updated' : updating ? 'Choose a new password' : 'Reset your password'}
       </h1>
       {invalidLink && (
-        <p role="alert" className="font-mono text-[11px] leading-[1.7] text-red-600 dark:text-red-400">
+        <p role="alert" className="text-accent-ink text-sm">
           That reset link is invalid or has expired. Request a new one below.
         </p>
       )}
@@ -27,47 +26,50 @@ export function PasswordResetForm({ updating, invalidLink }: { updating: boolean
           href="/"
           className="w-fit no-underline"
         >
-          Continue to chat →
+          Continue to chat
         </Button>
       ) : (
-        <form action={action} className="flex flex-col gap-2.5">
+        <form action={action} className="flex flex-col gap-4">
           {updating ? (
             <>
-              <label className={fieldLabel} htmlFor="new-password">New password</label>
-              <PasswordInput id="new-password" name="password" minLength={6} maxLength={128} autoComplete="new-password" required className={inputClass} />
-              <label className={`${fieldLabel} mt-1.5`} htmlFor="confirm-password">Confirm password</label>
-              <PasswordInput id="confirm-password" name="confirmation" minLength={6} maxLength={128} autoComplete="new-password" required className={inputClass} />
+              <Field label="New password" htmlFor="new-password">
+                <PasswordInput id="new-password" name="password" minLength={6} maxLength={128} autoComplete="new-password" required className={inputClassName} />
+              </Field>
+              <Field label="Confirm password" htmlFor="confirm-password">
+                <PasswordInput id="confirm-password" name="confirmation" minLength={6} maxLength={128} autoComplete="new-password" required className={inputClassName} />
+              </Field>
             </>
           ) : (
             <>
-              <p className="text-ink-2 text-[15px] leading-relaxed">
+              <p className="text-ink-2 text-base">
                 Enter your account’s email address. We’ll send you a link to choose a new password.
               </p>
-              <label className={fieldLabel} htmlFor="reset-email">email</label>
-              <input id="reset-email" name="email" type="email" autoComplete="email" required className={inputClass} />
+              <Field label="Email" htmlFor="reset-email">
+                <input id="reset-email" name="email" type="email" autoComplete="email" defaultValue={state?.email} required className={inputClassName} />
+              </Field>
             </>
           )}
           {state?.error && (
-            <p role="alert" className="font-mono text-[11px] leading-[1.7] text-red-600 dark:text-red-400">{state.error}</p>
+            <p role="alert" className="text-accent-ink text-sm">{state.error}</p>
           )}
           {state?.notice && (
-            <p role="status" className="text-ink-2 font-mono text-[11px] leading-[1.7]">{state.notice}</p>
+            <p role="status" className="text-ink-2 text-sm">{state.notice}</p>
           )}
           <Button
             variant="primary"
             size="lg"
             disabled={pending}
             type="submit"
-            className="mt-1.5"
+            className="mt-1"
           >
             {pending ? 'Please wait…' : updating ? 'Save new password' : 'Send reset link'}
           </Button>
         </form>
       )}
-      <div className="text-ink-3 flex flex-col gap-1.5 font-mono text-[11px] leading-[1.7]">
-        <Link href="/login" className="hover:text-ink underline underline-offset-[3px]">Back to sign in</Link>
+      <div className="text-ink-2 flex flex-col gap-2 text-sm">
+        <Link href="/login" className="hover:text-ink flex min-h-11 items-center underline underline-offset-[3px]">Back to sign in</Link>
         {updating && !state?.success && (
-          <Link href="/login/reset" className="hover:text-ink underline underline-offset-[3px]">Request another reset link</Link>
+          <Link href="/login/reset" className="hover:text-ink flex min-h-11 items-center underline underline-offset-[3px]">Request another reset link</Link>
         )}
       </div>
     </div>

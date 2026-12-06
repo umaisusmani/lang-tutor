@@ -55,14 +55,12 @@ function browser(grammarNotes: GrammarNote[] = [], wordNotes: VocabEntry[] = [])
 }
 
 function openAddNote() {
-  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
+  fireEvent.click(screen.getByRole('button', { name: 'New note' }));
   return screen.getByRole('dialog', { name: 'Add a note' });
 }
 
 function openAddCategory() {
-  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add category' }));
+  fireEvent.click(screen.getByRole('button', { name: 'New category' }));
   return screen.getByRole('dialog', { name: 'Add a category' });
 }
 
@@ -72,31 +70,23 @@ function enterHtml(label: string, html: string) {
   fireEvent.input(editor);
 }
 
-test('the title menu opens, then closes on Escape or outside click', () => {
+test('one "New note" button opens the editor, and "New category" sits with the filters', () => {
   render(browser());
-  expect(screen.getByRole('heading', { name: 'Your notes.' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Notes' })).toBeInTheDocument();
   expect(screen.getByText('0 notes saved')).toBeInTheDocument();
   expect(screen.queryByRole('textbox', { name: 'Add a note' })).not.toBeInTheDocument();
-  const trigger = screen.getByRole('button', { name: 'Add' });
-  expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
-  expect(trigger).toHaveClass('bg-yellow', 'w-10');
-  expect(trigger).toHaveTextContent('New');
-  fireEvent.click(trigger);
-  expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  expect(screen.getByRole('button', { name: 'Add note' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Add category' })).toBeInTheDocument();
-  fireEvent.keyDown(document, { key: 'Escape' });
-  expect(trigger).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(trigger);
-  fireEvent.pointerDown(document.body);
+  const trigger = screen.getByRole('button', { name: 'New note' });
+  expect(trigger).toHaveClass('bg-yellow');
+  expect(trigger).not.toHaveAttribute('aria-haspopup');
   expect(screen.queryByRole('button', { name: 'Add category' })).not.toBeInTheDocument();
+  fireEvent.click(trigger);
+  expect(screen.getByRole('dialog', { name: 'Add a note' })).toBeInTheDocument();
 });
 
-test('each title menu option opens its modal and closes the menu', () => {
+test('each New action opens its modal', () => {
   render(browser());
   const noteDialog = openAddNote();
   expect(noteDialog.className).toContain('w-[min(94vw,760px)]');
-  expect(screen.getByRole('button', { name: 'Add' })).toHaveAttribute('aria-expanded', 'false');
   expect(within(noteDialog).getByRole('textbox', { name: 'Add a note' }).className).toContain('min-h-56 sm:min-h-72');
   fireEvent(noteDialog, new Event('cancel', { cancelable: true }));
   expect(screen.queryByRole('dialog', { name: 'Add a note' })).not.toBeInTheDocument();

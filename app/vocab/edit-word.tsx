@@ -50,15 +50,15 @@ function EditWordForm({ entry, onClose }: { entry: VocabEntry; onClose: () => vo
     <h3 className="font-display text-xl break-words">{entry.lemma}</h3>
     <label className="text-ink-2 flex flex-col gap-1 text-sm">Meaning
       <input autoFocus required maxLength={500} value={translation} onChange={(event) => setTranslation(event.target.value)}
-        className="border-line bg-panel text-ink w-full rounded-xl border-2 px-3 py-2.5 text-sm outline-none" />
+        className="border-control bg-panel text-ink w-full rounded-md border px-3 py-2.5 text-sm outline-none" />
     </label>
     <label className="text-ink-2 flex flex-col gap-1 text-sm">Example sentence
       <textarea maxLength={500} value={exampleSentence} onChange={(event) => setExampleSentence(event.target.value)}
-        className="border-line bg-panel text-ink w-full rounded-xl border-2 px-3 py-2.5 text-sm outline-none" />
+        className="border-control bg-panel text-ink w-full rounded-md border px-3 py-2.5 text-sm outline-none" />
     </label>
     <label className="text-ink-2 flex flex-col gap-1 text-sm">Example translation
       <textarea maxLength={500} value={exampleTranslation} onChange={(event) => setExampleTranslation(event.target.value)}
-        className="border-line bg-panel text-ink w-full rounded-xl border-2 px-3 py-2.5 text-sm outline-none" />
+        className="border-control bg-panel text-ink w-full rounded-md border px-3 py-2.5 text-sm outline-none" />
     </label>
     {error && <p role="alert" className="text-orange text-sm">{error}</p>}
     <div className="mt-2 flex justify-end gap-2.5">

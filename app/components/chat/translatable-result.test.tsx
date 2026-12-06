@@ -64,7 +64,7 @@ test('looks up the full sentence on click, then opens the clicked word', async (
   resolveFetch(response({ units: [house, garden], remaining: 8 }));
   const popup = await screen.findByRole('dialog', { name: 'Haus: house' });
   expect(within(popup).getByText('house')).toBeInTheDocument();
-  expect(within(popup).getByRole('button', { name: '+ save' })).toBeInTheDocument();
+  expect(within(popup).getByRole('button', { name: 'Save' })).toBeInTheDocument();
   expect(screen.queryByText('looking up…')).not.toBeInTheDocument();
   expect(props.onRemaining).toHaveBeenCalledWith(8);
 });
@@ -105,7 +105,7 @@ test('saving sends the grouped unit and full source text', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ units: [phrase] })));
   const props = setup({ text: 'zum Beispiel' });
   await userEvent.click(screen.getByRole('button', { name: 'Beispiel' }));
-  await userEvent.click(await screen.findByRole('button', { name: '+ save' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
   expect(props.onSaveWord).toHaveBeenCalledWith(phrase, 'new_word', 'zum Beispiel');
   expect(screen.getByRole('dialog', { name: 'zum Beispiel: for example' })).toBeInTheDocument();
 });
@@ -115,7 +115,7 @@ test('initial dictionary units can be saved immediately without another request'
   vi.stubGlobal('fetch', fetchMock);
   const props = setup({ text: 'Haus', initialUnits: [house] });
   await userEvent.click(screen.getByRole('button', { name: 'Haus' }));
-  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: '+ save' }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }));
   expect(props.onSaveWord).toHaveBeenCalledWith(house, 'new_word', 'Haus');
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   expect(fetchMock).not.toHaveBeenCalled();
@@ -125,14 +125,14 @@ test('saved words have a disabled save button', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ units: [house] })));
   setup({ isSaved: (lemma) => lemma === 'Haus' });
   await userEvent.click(screen.getByRole('button', { name: 'Haus' }));
-  expect(await screen.findByRole('button', { name: '✓ saved' })).toBeDisabled();
+  expect(await screen.findByRole('button', { name: 'Saved' })).toBeDisabled();
 });
 
 test('saving requires sign in', async () => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response({ units: [house] })));
   setup({ canSave: false });
   await userEvent.click(screen.getByRole('button', { name: 'Haus' }));
-  expect(await screen.findByRole('button', { name: 'sign in' })).toBeDisabled();
+  expect(await screen.findByRole('button', { name: 'Sign in to save' })).toBeDisabled();
 });
 
 test('an error leaves tokens clickable for a retry', async () => {

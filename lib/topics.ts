@@ -1,5 +1,5 @@
 import { activeLanguage } from '@/lib/languages';
-import type { TopicSeed } from '@/lib/languages/types';
+import type { TopicKind, TopicSeed } from '@/lib/languages/types';
 import type { CefrLevel } from '@/lib/prompts';
 
 /**
@@ -32,6 +32,10 @@ export interface TopicRequest {
    * first. Unseen ideas are tried first; a seen one comes back only once the
    * unseen ones run out, the longest-ago one first. */
   recentlyOffered?: readonly string[];
+  /** Kinds of idea that give practice in what the learner keeps getting wrong
+   * (focusKinds() in lib/weak-points.ts). They go to the front; freshness
+   * still orders within them. Must stay fixed for the whole chat. */
+  preferKinds?: readonly TopicKind[];
 }
 
 /** Offered when the learner's answer is very short (the topic has run dry) and
@@ -69,6 +73,20 @@ function freshestFirst(order: readonly TopicSeed[], recentlyOffered: readonly st
     return at === -1 ? recentlyOffered.length : at;
   };
   return [...order].sort((a, b) => age(b) - age(a));
+}
+
+/** Every other slot goes to a preferred kind, so a learner weak at one thing
+ * gets plenty of chances at it without every idea in the chat being the same
+ * kind. Order within each group is kept. */
+function favourKinds(order: readonly TopicSeed[], kinds: readonly TopicKind[]): TopicSeed[] {
+  const preferred = order.filter((seed) => kinds.includes(seed.kind));
+  const rest = order.filter((seed) => !kinds.includes(seed.kind));
+  const result: TopicSeed[] = [];
+  for (let i = 0; i < Math.max(preferred.length, rest.length); i++) {
+    if (i < preferred.length) result.push(preferred[i]);
+    if (i < rest.length) result.push(rest[i]);
+  }
+  return result;
 }
 
 // mulberry32: a seeded generator, so the shuffle below is repeatable.
@@ -111,7 +129,8 @@ export function pickTopics(
   const eligible = request.level === 'A1' ? pool.filter((seed) => seed.basic) : pool;
   if (!eligible.length) return [];
 
-  const order = freshestFirst(shuffled(eligible, hash(request.key)), request.recentlyOffered ?? []);
+  const fresh = freshestFirst(shuffled(eligible, hash(request.key)), request.recentlyOffered ?? []);
+  const order = request.preferKinds?.length ? favourKinds(fresh, request.preferKinds) : fresh;
   const noQuestions = endsWithQuestion(request.previousReply) && endsWithQuestion(request.replyBeforePrevious);
   const statements = noQuestions ? order.filter((seed) => seed.kind !== 'ask') : order;
   const available = statements.length ? statements : order;

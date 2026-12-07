@@ -17,6 +17,16 @@ export interface TopicSeed {
   basic?: true;
 }
 
+/** How a learner's weak points steer the tutor (lib/weak-points.ts). Keyed by
+ * mistake type, so it belongs to a language's own taxonomy. */
+export interface PracticeFocus {
+  /** Plain-English name for each mistake type, as the tutor is told it. */
+  labels: Readonly<Record<string, string>>;
+  /** Which mistake types each kind of conversation idea naturally gives
+   * practice in. A kind that is absent (or `ask`) steers nothing. */
+  topicKinds: Readonly<Partial<Record<TopicKind, readonly string[]>>>;
+}
+
 export interface LanguagePack<
   Mistakes extends readonly [string, ...string[]] = readonly [string, ...string[]],
   Code extends string = 'de' | 'tr',
@@ -71,6 +81,7 @@ export interface LanguagePack<
   personaWording: string;
   /** Pool the persona draws per-turn conversation ideas from (lib/topics.ts). */
   topicSeeds?: readonly TopicSeed[];
+  practiceFocus?: PracticeFocus;
   translatorDirections: {
     targetToEnglish: `${Code}-en`;
     englishToTarget: `en-${Code}`;

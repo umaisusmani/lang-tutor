@@ -16,10 +16,12 @@ import {
 import { recordMistake } from '@/lib/services/mistake.service';
 import { resolvePersona } from '@/lib/services/persona.service';
 import { getRecentTopicIds, recordTopicOffers } from '@/lib/services/topic.service';
+import { getWeakPoints } from '@/lib/services/weak-points.service';
 import { logUsage } from '@/lib/services/usage.service';
 import { getSavedLemmas } from '@/lib/services/vocab.service';
 import { pickTopics, shouldOfferTopics, topicId } from '@/lib/topics';
 import { detectCorrection, UnusableCorrectionError } from '@/lib/tutor';
+import { focusKinds, NO_WEAK_POINTS } from '@/lib/weak-points';
 import type { Conversation } from '@/lib/types/db';
 
 /**
@@ -160,9 +162,16 @@ export async function runChatTurn(
   // will actually offer ideas, and started here so it overlaps the correction
   // call instead of delaying the reply.
   const turnNumber = messages.filter((message) => message.role === 'assistant').length;
-  const recentTopics = userId && shouldOfferTopics(turnNumber, userText)
+  const offering = shouldOfferTopics(turnNumber, userText);
+  const recentTopics = userId && offering
     ? getRecentTopicIds(userId, conversation?.id)
     : Promise.resolve([]);
+  // Where they struggle, read the same way and for the same turns, and only
+  // from before this chat began so it can't reorder the ideas mid-chat. A new
+  // chat's row was created moments ago, so its own turn sees the full history.
+  const weakPointsRead = userId && offering
+    ? getWeakPoints(userId, conversation?.created_at)
+    : Promise.resolve(NO_WEAK_POINTS);
 
   // Correction detection analyses the user's own message, so it needs
   // nothing from the reply — kick it off now, concurrently with the
@@ -245,6 +254,7 @@ export async function runChatTurn(
     .slice(-2)
     .reverse()
     .map((message) => message.parts.filter((part) => part.type === 'text').map((part) => part.text).join('\n'));
+  const weakPoints = await weakPointsRead;
   const topics = pickTopics({
     key: conversation?.id ?? messages[0]?.id ?? '',
     turn: turnNumber,
@@ -253,6 +263,7 @@ export async function runChatTurn(
     previousReply: previousReplies[0],
     replyBeforePrevious: previousReplies[1],
     recentlyOffered: await recentTopics,
+    preferKinds: focusKinds(weakPoints.mistakeTypes),
   });
   // Joined into the Promise.all below: a write started and not awaited is
   // dropped when the stream closes.
@@ -260,7 +271,7 @@ export async function runChatTurn(
     ? recordTopicOffers(userId, conversation?.id ?? null, topics.map(topicId))
     : Promise.resolve();
   const result = streamText({
-    ...replySettings(level, persona, previousReplies[0], previousReplies[1], topics),
+    ...replySettings(level, persona, previousReplies[0], previousReplies[1], topics, weakPoints),
     messages: await convertToModelMessages(messages),
     onFinish: ({ totalUsage }) => logUsage('chat', CHAT_MODEL, totalUsage, { userId }),
   });

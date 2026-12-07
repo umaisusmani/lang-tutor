@@ -1,6 +1,7 @@
 import type { PersonaProfile } from '@/lib/personas';
 import type { LanguagePack } from '@/lib/languages/types';
 import type { Starter } from '@/lib/constants';
+import { DE_PRACTICE_FOCUS } from '@/lib/languages/de-focus';
 import { DE_TOPIC_SEEDS } from '@/lib/languages/de-topics';
 
 /**
@@ -346,6 +347,7 @@ export const de: LanguagePack<typeof MISTAKE_TYPES> = {
   lemmaRules: LEMMA_RULES,
   personaWording: PERSONA_WORDING,
   topicSeeds: DE_TOPIC_SEEDS,
+  practiceFocus: DE_PRACTICE_FOCUS,
   translatorDirections: {
     targetToEnglish: 'de-en',
     englishToTarget: 'en-de',

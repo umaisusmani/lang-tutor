@@ -66,6 +66,22 @@ export function buildTopicGuidance(topics: readonly string[]): string {
 ${topics.map((topic) => `- ${topic}`).join('\n')}`;
 }
 
+/**
+ * Quiet background on where this learner struggles (see lib/weak-points.ts).
+ * It steers what the tutor says, never what it announces: no quizzing, no
+ * mentioning the history, no stacking several weaknesses into one turn.
+ */
+export function buildWeakPointGuidance(areas: readonly string[], words: readonly string[]): string {
+  if (!areas.length && !words.length) return '';
+  const lines = [
+    areas.length ? `- keeps slipping on: ${areas.join('; ')}` : '',
+    words.length ? `- words they often forget: ${words.join(', ')}` : '',
+  ].filter(Boolean);
+  return `Private background about this learner, from their history:
+${lines.join('\n')}
+Where it fits what they are saying, give them one natural chance to practise one of these: use it yourself in your reply, or ask something whose answer calls for it. Never quiz or test them, never point out that they struggle with it, and never mention this note. If nothing fits, ignore it.`;
+}
+
 /** Builds the full system prompt for a given proficiency level and persona.
  * Both default so callers that don't care (e.g. quick local tests) still get
  * a sensible prompt. `turnNotes` are per-turn additions (see

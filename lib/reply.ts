@@ -1,9 +1,11 @@
 import { groq } from '@ai-sdk/groq';
 
 import type { PersonaProfile } from '@/lib/personas';
+import { weakAreaLabels, type WeakPoints } from '@/lib/weak-points';
 import {
   buildConversationSystemPrompt,
   buildTopicGuidance,
+  buildWeakPointGuidance,
   buildTurnGuidance,
   type CefrLevel,
 } from '@/lib/prompts';
@@ -25,8 +27,14 @@ export function replySettings(
   replyBeforePrevious?: string,
   /** Ideas she may bring up this turn -- see pickTopics() in lib/topics.ts. */
   topics: readonly string[] = [],
+  /** What the learner keeps getting wrong or forgetting -- see getWeakPoints(). */
+  weakPoints?: WeakPoints,
 ) {
-  const turnNotes = [buildTurnGuidance(previousReply, replyBeforePrevious), buildTopicGuidance(topics)]
+  const turnNotes = [
+    buildTurnGuidance(previousReply, replyBeforePrevious),
+    buildTopicGuidance(topics),
+    weakPoints ? buildWeakPointGuidance(weakAreaLabels(weakPoints.mistakeTypes), weakPoints.words) : '',
+  ]
     .filter(Boolean)
     .join('\n\n');
   return {

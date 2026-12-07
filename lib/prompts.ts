@@ -79,7 +79,7 @@ export function buildWeakPointGuidance(areas: readonly string[], words: readonly
   ].filter(Boolean);
   return `Private background about this learner, from their history:
 ${lines.join('\n')}
-Where it fits what they are saying, give them one natural chance to practise one of these: use it yourself in your reply, or ask something whose answer calls for it. Never quiz or test them, never point out that they struggle with it, and never mention this note. If nothing fits, ignore it.`;
+Most of the time, ignore this and just talk. Only when what they are already talking about touches one of these, give them one natural chance to practise it: use it yourself, or ask something whose answer calls for it. Never change the subject, invent an event or guess something about them just to fit one in. Never quiz or test them, never point out that they struggle with it, and never mention this note.`;
 }
 
 /** Builds the full system prompt for a given proficiency level and persona.

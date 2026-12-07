@@ -15,9 +15,10 @@ import {
 } from '@/lib/services/conversation.service';
 import { recordMistake } from '@/lib/services/mistake.service';
 import { resolvePersona } from '@/lib/services/persona.service';
+import { getRecentTopicIds, recordTopicOffers } from '@/lib/services/topic.service';
 import { logUsage } from '@/lib/services/usage.service';
 import { getSavedLemmas } from '@/lib/services/vocab.service';
-import { pickTopics } from '@/lib/topics';
+import { pickTopics, shouldOfferTopics, topicId } from '@/lib/topics';
 import { detectCorrection, UnusableCorrectionError } from '@/lib/tutor';
 import type { Conversation } from '@/lib/types/db';
 
@@ -154,6 +155,15 @@ export async function runChatTurn(
     notify(writer, 'history', "Couldn't save this message to your chat history.");
   }
 
+  // What this learner was offered in their other chats, so the ideas below
+  // start from ones they haven't seen lately. Only worth a query on a turn that
+  // will actually offer ideas, and started here so it overlaps the correction
+  // call instead of delaying the reply.
+  const turnNumber = messages.filter((message) => message.role === 'assistant').length;
+  const recentTopics = userId && shouldOfferTopics(turnNumber, userText)
+    ? getRecentTopicIds(userId, conversation?.id)
+    : Promise.resolve([]);
+
   // Correction detection analyses the user's own message, so it needs
   // nothing from the reply — kick it off now, concurrently with the
   // reply stream below, rather than waiting for the reply to finish
@@ -237,12 +247,18 @@ export async function runChatTurn(
     .map((message) => message.parts.filter((part) => part.type === 'text').map((part) => part.text).join('\n'));
   const topics = pickTopics({
     key: conversation?.id ?? messages[0]?.id ?? '',
-    turn: messages.filter((message) => message.role === 'assistant').length,
+    turn: turnNumber,
     level,
     learnerMessage: userText,
     previousReply: previousReplies[0],
     replyBeforePrevious: previousReplies[1],
+    recentlyOffered: await recentTopics,
   });
+  // Joined into the Promise.all below: a write started and not awaited is
+  // dropped when the stream closes.
+  const topicsRecorded = userId
+    ? recordTopicOffers(userId, conversation?.id ?? null, topics.map(topicId))
+    : Promise.resolve();
   const result = streamText({
     ...replySettings(level, persona, previousReplies[0], previousReplies[1], topics),
     messages: await convertToModelMessages(messages),
@@ -320,5 +336,5 @@ export async function runChatTurn(
   // Omitting any one of these from this Promise.all reproduces the exact bug
   // documented above: whichever one resolves last gets its writer.write()
   // silently dropped once the stream closes.
-  await Promise.all([correctionDone, result.text, glossDone, assistantSave]);
+  await Promise.all([correctionDone, result.text, glossDone, assistantSave, topicsRecorded]);
 }

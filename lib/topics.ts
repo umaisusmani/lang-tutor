@@ -28,6 +28,10 @@ export interface TopicRequest {
   /** Her last two replies, newest first. */
   previousReply?: string;
   replyBeforePrevious?: string;
+  /** Ideas this learner was offered in their OTHER chats, as topicId()s, newest
+   * first. Unseen ideas are tried first; a seen one comes back only once the
+   * unseen ones run out, the longest-ago one first. */
+  recentlyOffered?: readonly string[];
 }
 
 /** Offered when the learner's answer is very short (the topic has run dry) and
@@ -39,13 +43,32 @@ export function shouldOfferTopics(turn: number, learnerMessage: string): boolean
 
 // FNV-1a: a small, stable string hash. Math.random() is deliberately avoided
 // so a chat's sequence of ideas does not change between requests.
-function hash(text: string): number {
+export function hash(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
     h = Math.imul(h, 0x01000193);
   }
   return h >>> 0;
+}
+
+/** A short, stable id for an idea, so the database can remember it without
+ * storing its text. Rewording an idea makes it look new again, which is fine. */
+export function topicId(text: string): string {
+  return hash(text).toString(36);
+}
+
+/** Unseen ideas first, then seen ones from least to most recently offered. The
+ * sort is stable, so the chat's own shuffle still decides order within each
+ * group. */
+function freshestFirst(order: readonly TopicSeed[], recentlyOffered: readonly string[]): TopicSeed[] {
+  if (!recentlyOffered.length) return [...order];
+  // Unseen ranks as the oldest possible; among seen ideas, a bigger index is older.
+  const age = (seed: TopicSeed) => {
+    const at = recentlyOffered.indexOf(topicId(seed.text));
+    return at === -1 ? recentlyOffered.length : at;
+  };
+  return [...order].sort((a, b) => age(b) - age(a));
 }
 
 // mulberry32: a seeded generator, so the shuffle below is repeatable.
@@ -75,8 +98,9 @@ const endsWithQuestion = (reply: string | undefined) => !!reply?.trim().endsWith
 /**
  * The ideas to offer this turn, or an empty list. Each chat walks through its
  * own shuffled order of the pool, two at a time, so ideas do not repeat within
- * a chat. A1 learners only get the `basic` entries, and after two replies that
- * both ended in questions, "ask the learner" ideas are left out.
+ * a chat, and ones offered in the learner's other chats recently come last.
+ * A1 learners only get the `basic` entries, and after two replies that both
+ * ended in questions, "ask the learner" ideas are left out.
  */
 export function pickTopics(
   request: TopicRequest,
@@ -87,7 +111,7 @@ export function pickTopics(
   const eligible = request.level === 'A1' ? pool.filter((seed) => seed.basic) : pool;
   if (!eligible.length) return [];
 
-  const order = shuffled(eligible, hash(request.key));
+  const order = freshestFirst(shuffled(eligible, hash(request.key)), request.recentlyOffered ?? []);
   const noQuestions = endsWithQuestion(request.previousReply) && endsWithQuestion(request.replyBeforePrevious);
   const statements = noQuestions ? order.filter((seed) => seed.kind !== 'ask') : order;
   const available = statements.length ? statements : order;

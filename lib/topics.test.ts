@@ -9,7 +9,7 @@ import {
   buildCorrectionSystemPrompt,
   buildTopicGuidance,
 } from '@/lib/prompts';
-import { pickTopics, shouldOfferTopics } from '@/lib/topics';
+import { pickTopics, shouldOfferTopics, topicId } from '@/lib/topics';
 
 const pool: TopicSeed[] = [
   { kind: 'story', text: 'story one', basic: true },
@@ -105,4 +105,36 @@ test('the correction prompts no longer ask for a gloss or carry the lemma rules'
     assert.ok(!prompt.includes('correctionGloss'));
     assert.ok(!prompt.includes('lemmaTranslation'));
   }
+});
+
+test('ideas offered in other chats come last, so a new chat starts from unseen ones', () => {
+  // Walk a whole pool in one chat to learn its order, then say all but the
+  // last two were just seen elsewhere: a different chat must open with those two.
+  const everything = [0, 1, 2].flatMap((turn) => pickTopics({ ...base, key: 'old', turn }, pool));
+  const seen = everything.slice(0, 4).map(topicId);
+  const unseen = everything.slice(4);
+  const opening = pickTopics({ ...base, key: 'new', recentlyOffered: seen }, pool);
+  assert.equal(opening.length, 2);
+  for (const text of opening) assert.ok(unseen.includes(text), text);
+});
+
+test('once everything has been seen, the longest-ago idea comes back first', () => {
+  const recentlyOffered = [...pool].reverse().map((seed) => topicId(seed.text)); // newest first
+  assert.deepEqual(pickTopics({ ...base, key: 'x', recentlyOffered }, pool), [pool[0].text, pool[1].text]);
+});
+
+test('history does not reorder the pool halfway through a chat', () => {
+  const recentlyOffered = pool.slice(0, 2).map((seed) => topicId(seed.text));
+  const seen = [0, 1, 2].flatMap((turn) => pickTopics({ ...base, turn, recentlyOffered }, pool));
+  assert.equal(new Set(seen).size, 6);
+});
+
+test('no history behaves exactly as before', () => {
+  assert.deepEqual(pickTopics({ ...base, recentlyOffered: [] }, pool), pickTopics(base, pool));
+});
+
+test('topic ids are stable and distinct across the German pool', () => {
+  assert.equal(topicId('abc'), topicId('abc'));
+  const ids = DE_TOPIC_SEEDS.map((seed) => topicId(seed.text));
+  assert.equal(new Set(ids).size, ids.length);
 });

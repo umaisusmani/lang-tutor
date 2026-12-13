@@ -43,7 +43,7 @@ export function PersonaAvatar({
       width={size}
       height={size}
       style={style}
-      className={`border-hair flex-none rounded-full border object-cover ${className ?? ''}`}
+      className={`border-hair bg-yellow flex-none rounded-full border object-cover ${className ?? ''}`}
     />
   );
 }

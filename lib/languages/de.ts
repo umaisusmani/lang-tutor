@@ -110,9 +110,9 @@ const FALLBACK_PERSONA: PersonaProfile = {
     'indie music and cycling around the city. Has a younger brother and a ' +
     'slightly chaotic flatmate. Curious about other people and happy to ' +
     'share little stories from her own week. Also very much into jewellery crafting and has a small Etsy shop for it.',
-  // No avatar art -- PersonaAvatar falls back to an initial badge, which is
-  // what we're using instead of generated art.
-  avatar_url: null,
+  // Hand-drawn art. A square, transparent image: PersonaAvatar puts the colour
+  // behind it and crops it to a circle.
+  avatar_url: '/avatars/ramanath.webp',
 };
 
 // A1 used to get an inline "(gloss)" appended after uncommon words directly

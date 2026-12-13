@@ -1,7 +1,7 @@
 # Starvogel — Technical Documentation
 
-> State of the codebase as of 2026-12-13: `046a986`, plus the text-field focus
-> fix, committed together with this revision. This describes what is **built**.
+> State of the codebase as of 2026-12-13: `ec362b7`, plus the hand-drawn
+> avatar and logo, committed together with this revision. This describes what is **built**.
 > Feature status is in [ROADMAP.md](../ROADMAP.md); design notes live in local
 > `plans/*.md` files that aren't committed. For the user-facing overview, see
 > [README.md](../README.md). Where a plan and the code disagree, the code is
@@ -15,7 +15,8 @@
 > history (§4). Corners are rounder, the tutor's replies sit in **speech
 > bubbles** beside a larger avatar, and a **?** beside the assertive switch
 > explains it (§8.2). Text fields no longer draw the global focus ring on top
-> of their own (§13).
+> of their own (§13). Ramanath has **hand-drawn art** and the header has a
+> **bird logo** (§8.2).
 
 ## Contents
 
@@ -801,8 +802,16 @@ sources of truth while allowing them to change independently.
 - **Persona avatar:** the tutor's replies, the typing cursor and a held
   reply all sit in speech bubbles beside a 44px face (`TutorRow`,
   `chat/chat-content.tsx`). `PersonaAvatar` (`app/components/persona-avatar.tsx`)
-  renders that face and the one on the empty-chat screen. It shows an image from `avatar_url` when set, or an initial badge when not
-  (currently always the latter — see §12).
+  renders that face, and the ones in the chat bar, on the empty-chat screen,
+  in the quota banner and on the sign-in page. It shows an image from
+  `avatar_url` when set, or an initial badge when not. An image is square and
+  transparent; the component puts the yellow behind it. Ramanath's is
+  `public/avatars/ramanath.webp`. The seeded row has no URL, so
+  `toPersonaProfile` (`lib/personas.ts`) lends it the fallback persona's when
+  the name matches. The Turkish persona still gets the initial.
+- **Logo:** `Brand` (`app/components/brand.tsx`) shows the bird
+  (`public/logo-bird.webp`) on an accent tile that clips it, in both language
+  builds. The favicon and PWA icons are still the "S" (`app/pwa-icon.tsx`).
 - Level changes write the cookie and, if signed in, call `saveLevel` — now a
   best-effort sync of the stored profile rather than something the next
   message depends on, since the message itself carries the level. The
@@ -1070,12 +1079,8 @@ done is in [ROADMAP.md](../ROADMAP.md), not here.
   usual next step.
 - **A message-limit counter outage locks everyone out.** `consumeMessage`
   fails closed on purpose, so a Supabase hiccup reads as "tutor is resting".
-- **The persona has no avatar image.** `avatar_url` is `null` for the seeded
-  row; `PersonaAvatar` falls back to an initial badge everywhere. Several
-  generated-art options were tried and rejected (see git history around
-  `lib/personas.ts` and `public/avatars/`); the project doesn't want
-  AI-generated art, so this needs real artwork, not another generation
-  attempt.
+- **The Turkish persona has no art,** so she shows as an initial badge. The
+  project doesn't want AI-generated art, so she needs a drawing.
 - **The reply only sees recent history.** The browser sends at most the last
   40 messages, text only (`lib/chat-history.ts`), so the tutor forgets the
   start of a very long chat.

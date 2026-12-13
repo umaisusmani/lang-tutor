@@ -23,13 +23,14 @@ Status: ✅ done · 🟡 partly done · ⬜ not started
 | Email verification on signup | 🟡 | `96b4d0c`, `7d0ab39` | Code-entry screen, resend, `/auth/confirm` link fallback. "Confirm email" is on. Still to do: paste `supabase/email-templates/confirm-signup.html` into the Supabase "Confirm signup" template, and custom SMTP |
 | Conversation history (reopen, delete) | ✅ | `75083e2`, `e73d23c` | Not in the original plan |
 | Long chats (only recent history is sent) | ✅ | `fbad664` | Not in the original plan. Chats used to be rejected after 20 exchanges. Covered by unit tests, not yet tried as a long chat against the model |
+| Bird logo in the header | ✅ | this commit | Not in the original plan. The favicon and app icons are still the "S" |
 | Eval suites: correction, gloss, reply | ✅ | `55896e5`, `875969f`, `69615a7` | |
 | Token usage logging | ✅ | `ad002cf` | `token_usage` table |
 | Tutor personalization, SQL-first | 🟡 | `033b156`, `dfa11f8` | Recurring mistake types and forgotten words quietly steer the chat (German, signed in). No evals; grammar steering is unmeasured. Prior-conversation memory is not built. Design: `plans/v1.md` |
 | Semantic retrieval (RAG) decision | ⬜ | | Optional follow-up only if SQL-first personalization misses relevant history in evals/user tests; compare simpler SQL/summary selection against vector search first. Design: `plans/v1.md` |
 | UI pass + launch (step 7) | ✅ | `5dc547b`, `69615a7` | User reports launch prep complete; continue polish from tester feedback |
 | Conversation variety (ideas per turn, remembered across chats) | 🟡 | `f9ea579`, `a32338f` | Not in the original plan. Migrations `0013` and `0014` applied 2026-12-07. Not yet checked in real signed-in chats |
-| Redesign: shell, chat, words, practice, notes, mobile | ✅ | `1104194`, `c7f3944`, `046a986` | Not in the original plan. `046a986` rounded the corners; this commit removes the extra focus box inside text fields. No signed-in check on a real phone yet |
+| Redesign: shell, chat, words, practice, notes, mobile | ✅ | `1104194`, `c7f3944`, `046a986` | Not in the original plan. `046a986` rounded the corners; `ec362b7` removed the extra focus box inside text fields. No signed-in check on a real phone yet |
 | Settings: change password, data export, delete account | ✅ | `1104194` | Export is JSON |
 | Turkish version (Starkuş) on language packs | 🟡 | `542d065`, `f467bb5` | Schema applied. No starter words, conversation ideas or weak-point steering |
 | UI audit follow-up | 🟡 | `bf2fffb`, `9c1fb29`, `0e357bc` | Empty-vocab onboarding, modal keyboard behavior, English-throughout auth copy (shared `PasswordInput`), password reset, and the single mode-aware Practice button (replacing the two separate buttons P1 flagged) are implemented. Browser and assistive-technology checks remain; see [the UI audit](docs/UI_AUDIT.md). |
@@ -47,7 +48,7 @@ Status: ✅ done · 🟡 partly done · ⬜ not started
 | Flashcards F5: leeches, steering the tutor toward due words | 🟡 | `033b156` | Words with lapses can steer the chat. No leech handling |
 | Assertive mode (retype a correction before seeing the reply) | ✅ | `4bba2ae`, `046a986` | Not in the original plan. A switch under the composer with a ? that explains it, remembered per browser. One attempt, not counted against the daily limit |
 | Undo a flashcard rating, edit a word, example translations | ✅ | `a7db30e` | Not in the original plan. Migrations `0011`, `0012` |
-| Personas | 🟡 | `69615a7`, `046a986` | One persona (Ramanath), pinned per conversation, shown beside the replies as a 44px avatar. No selector, no scenario personas, no avatar art. Design: `plans/phase2.md` |
+| Personas | 🟡 | `69615a7`, `046a986`, this commit | One persona (Ramanath), pinned per conversation, shown beside the replies with hand-drawn art. No selector, no scenario personas, no art for the Turkish persona. Design: `plans/phase2.md` |
 | Tutor-initiated topics | ✅ | `69615a7`, `f63d967`, `f9ea579` | Brings up new topics from a rotating pool (see Conversation variety); forces a statement-only reply after two consecutive question-ending replies (was: after every one), and bio details (e.g. Rhine walks) are occasional, not default. See [AI_PROMPT_AUDIT.md](docs/AI_PROMPT_AUDIT.md) |
 | Recasting | 🟡 | `69615a7` | Only English stand-ins come back in German. Grammar mistakes aren't recast |
 | Level-gated glossing (B1+ tap to reveal) | ⬜ | | |

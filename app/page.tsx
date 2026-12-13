@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 
 import Chat from '@/app/chat';
+import { ASSERTIVE_COOKIE } from '@/lib/assertive';
 import type { LangTutorUIMessage } from '@/lib/chat-types';
 import { STARTERS, STARTERS_SHOWN, type Starter } from '@/lib/constants';
 import { normalizeReplyGloss } from '@/lib/gloss';
@@ -132,6 +133,7 @@ export default async function Page({
   const user = await getCurrentUser();
   const levelCookie = (await cookies()).get('cefr_level')?.value;
   const level = await resolveCefrLevel(user?.id ?? null, levelCookie);
+  const assertive = (await cookies()).get(ASSERTIVE_COOKIE)?.value === '1';
 
   // Everyone has a daily allowance now; the header shows how much is left.
   const quota = await getQuotaStatus(user?.id ?? null);
@@ -190,6 +192,7 @@ export default async function Page({
     <Chat
       key={conversation?.id ?? 'new'}
       initialLevel={level}
+      initialAssertive={assertive}
       userEmail={user?.email ?? null}
       userName={userName}
       initialQuota={quota}

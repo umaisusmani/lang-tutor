@@ -50,6 +50,8 @@ export interface LanguagePack<
   askExamples: readonly string[];
   starters: readonly Starter[];
   correctionOrthography: string;
+  /** Spellings forgiven when a learner retypes a correction (lib/assertive.ts). */
+  retypeFolds?: readonly (readonly [from: string, to: string])[];
   correctionCategoryRules: string;
   correctionEnglishExamples: {
     standIn: string;

@@ -314,6 +314,8 @@ export const de: LanguagePack<typeof MISTAKE_TYPES> = {
   askExamples: ['How do I say “See you tomorrow” in German?', 'What does “Guten Appetit” mean?', 'How do I greet a friend in German?'],
   starters: STARTERS,
   correctionOrthography,
+  // The same allowance correctionOrthography gives: no umlaut keyboard needed.
+  retypeFolds: [['ä', 'a'], ['ö', 'o'], ['ü', 'u'], ['ß', 'ss']],
   correctionCategoryRules,
   correctionEnglishExamples: {
     standIn: '("Ich habe einen dog")',

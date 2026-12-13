@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { Button } from '@/app/components/button';
 import { Icon } from '@/app/components/glyph';
 import { GlossedText } from '@/app/components/glossed-text';
+import { HelpTip } from '@/app/components/help-tip';
 import { Chip } from '@/app/components/pill';
 import { PersonaAvatar } from '@/app/components/persona-avatar';
 import { notifyError } from '@/app/components/toaster';
@@ -106,6 +107,27 @@ function correctionMeta(reply: LangTutorUIMessage) {
     dbIds: reply.parts.find((candidate) => candidate.type === 'data-messageIds')?.data,
     storedExplanations: reply.parts.find((candidate) => candidate.type === 'data-explanations')?.data,
   };
+}
+
+/** The tutor's side of the thread is speech bubbles, tail towards the avatar. */
+const TUTOR_BUBBLE = 'border-hair bg-panel rounded-[6px_20px_20px_20px] border px-4 py-2.5';
+
+/** Everything the tutor says, or is about to say, sits beside their face. */
+function TutorRow({ persona, className, children }: { persona: PersonaProfile; className?: string; children: ReactNode }) {
+  return (
+    <div className={`flex max-w-[92%] items-start gap-2.5 sm:gap-3 ${className ?? ''}`}>
+      <PersonaAvatar persona={persona} size={44} />
+      <div className="flex min-w-0 flex-col items-start gap-2">{children}</div>
+    </div>
+  );
+}
+
+function TypingBubble() {
+  return (
+    <div className={`${TUTOR_BUBBLE} text-xl leading-[1.6]`}>
+      <span className="bg-accent inline-block h-[18px] w-[9px] animate-[blink_1s_step-end_infinite] align-[-3px]" />
+    </div>
+  );
 }
 
 export function ChatWelcome({
@@ -241,7 +263,7 @@ export function ChatThread({
           const retype = retypes[messageIndex];
           return (
             <div key={message.id} className="flex flex-col items-end gap-2">
-              <div className="bg-accent text-on-accent max-w-[82%] animate-[fade-from-right_180ms_ease-out] rounded-[12px_12px_4px_12px] px-4 py-2.5 text-lg leading-[1.45] break-words whitespace-pre-wrap">
+              <div className="bg-accent text-on-accent max-w-[82%] animate-[fade-from-right_180ms_ease-out] rounded-[20px_20px_6px_20px] px-4 py-2.5 text-lg leading-[1.45] break-words whitespace-pre-wrap">
                 {text}
               </div>
               {checking && (
@@ -301,18 +323,15 @@ export function ChatThread({
 
         if (held && messageIndex === held.index + 1) {
           return (
-            <div key={message.id} className="flex max-w-[92%] items-start gap-3">
-              <PersonaAvatar persona={persona} size={32} className="mt-[3px]" />
+            <TutorRow key={message.id} persona={persona}>
               {held.state === 'retype' ? (
-                <p className="text-ink-2 border-control animate-[fade-rise_240ms_ease-out] rounded-lg border border-dashed px-4 py-2.5 text-base">
+                <p className="text-ink-2 border-control animate-[fade-rise_240ms_ease-out] rounded-[6px_20px_20px_20px] border border-dashed px-4 py-2.5 text-base">
                   {persona.name}&apos;s reply is waiting. Type the corrected sentence to see it.
                 </p>
               ) : (
-                <div className="text-xl leading-[1.6]">
-                  <span className="bg-accent inline-block h-[18px] w-[9px] animate-[blink_1s_step-end_infinite] align-[-3px]" />
-                </div>
+                <TypingBubble />
               )}
-            </div>
+            </TutorRow>
           );
         }
 
@@ -329,74 +348,56 @@ export function ChatThread({
         );
 
         return (
-          <div key={message.id} className="flex max-w-[92%] animate-[fade-rise_180ms_ease-out] items-start gap-3">
-            <PersonaAvatar persona={persona} size={32} className="mt-[3px]" />
-
-            <div className="flex min-w-0 flex-1 flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-start sm:gap-3">
-                  <div className="flex-1 text-xl leading-[1.6]">
-                    <GlossedText
-                      text={text}
-                      words={replyGloss?.words}
-                      canSave={canSave}
-                      isSaved={isSaved}
-                      onSave={(entry) => onSaveWord(entry, 'new_word', text)}
-                    />
-                    {textStreaming && (
-                      <span className="bg-accent ml-[3px] inline-block h-[18px] w-[9px] animate-[blink_1s_step-end_infinite] align-[-3px]" />
-                    )}
-                  </div>
-                  <div className="flex flex-none items-start gap-1.5">
-                    {replyGloss ? (
-                      <TranslateButton
-                        open={replyOpen}
-                        onToggle={() => onTogglePanel(replyKey)}
-                        className="sm:mt-[5px]"
-                      />
-                    ) : (
-                      inFlight && (
-                        <TranslateButton
-                          open={false}
-                          pending
-                          onToggle={() => {}}
-                          className="sm:mt-[5px]"
-                        />
-                      )
-                    )}
-                  </div>
-                </div>
-
-                {replyGloss && (
-                  <TranslationPanel
-                    open={replyOpen}
-                    translation={replyGloss.translation}
-                    explanation={
-                      explanations[replyKey] ?? storedExplanations?.reply ?? undefined
-                    }
-                    explaining={explaining[replyKey] ?? false}
-                    onExplain={() =>
-                      onExplain(replyKey, {
-                        kind: 'reply',
-                        messageId: dbIds?.assistant ?? null,
-                        text,
-                      })
-                    }
-                  />
+          <TutorRow key={message.id} persona={persona} className="animate-[fade-rise_180ms_ease-out]">
+            <div className={`${TUTOR_BUBBLE} flex max-w-full flex-col items-start gap-2 sm:flex-row sm:gap-3`}>
+              <div className="min-w-0 text-xl leading-[1.6]">
+                <GlossedText
+                  text={text}
+                  words={replyGloss?.words}
+                  canSave={canSave}
+                  isSaved={isSaved}
+                  onSave={(entry) => onSaveWord(entry, 'new_word', text)}
+                />
+                {textStreaming && (
+                  <span className="bg-accent ml-[3px] inline-block h-[18px] w-[9px] animate-[blink_1s_step-end_infinite] align-[-3px]" />
                 )}
               </div>
+              {(replyGloss || inFlight) && (
+                <TranslateButton
+                  open={Boolean(replyGloss) && replyOpen}
+                  pending={!replyGloss}
+                  onToggle={() => onTogglePanel(replyKey)}
+                />
+              )}
             </div>
-          </div>
+
+            {replyGloss && (
+              <div className="self-stretch">
+                <TranslationPanel
+                  open={replyOpen}
+                  translation={replyGloss.translation}
+                  explanation={
+                    explanations[replyKey] ?? storedExplanations?.reply ?? undefined
+                  }
+                  explaining={explaining[replyKey] ?? false}
+                  onExplain={() =>
+                    onExplain(replyKey, {
+                      kind: 'reply',
+                      messageId: dbIds?.assistant ?? null,
+                      text,
+                    })
+                  }
+                />
+              </div>
+            )}
+          </TutorRow>
         );
       })}
 
       {status === 'submitted' && (
-        <div className="flex max-w-[92%] items-start gap-3">
-          <PersonaAvatar persona={persona} size={32} className="mt-[3px]" />
-          <div className="text-xl leading-[1.6]">
-            <span className="bg-accent inline-block h-[18px] w-[9px] animate-[blink_1s_step-end_infinite] align-[-3px]" />
-          </div>
-        </div>
+        <TutorRow persona={persona}>
+          <TypingBubble />
+        </TutorRow>
       )}
 
       {error && (
@@ -593,7 +594,7 @@ export function ChatComposer({
       {quotaNotice}
       {!hideInput && (
         <>
-          <div className="border-control bg-panel focus-within:border-ink focus-within:ring-mark flex items-center gap-2 rounded-lg border py-1.5 pr-1.5 pl-4 transition-colors focus-within:ring-3 has-[input:disabled]:opacity-60">
+          <div className="border-control bg-panel focus-within:border-ink focus-within:ring-mark flex items-center gap-2 rounded-xl border py-1.5 pr-1.5 pl-4 transition-colors focus-within:ring-3 has-[input:disabled]:opacity-60">
             <input
               value={input}
               onChange={(event) => onInputChange(event.currentTarget.value)}
@@ -610,7 +611,7 @@ export function ChatComposer({
                 type="button"
                 onClick={onStop}
                 aria-label="Stop reply"
-                className="bg-ink text-paper hover:bg-accent hover:text-on-accent flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-md transition-colors"
+                className="bg-ink text-paper hover:bg-accent hover:text-on-accent flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg transition-colors"
               >
                 <span aria-hidden="true" className="h-3.5 w-3.5 rounded-[2px] bg-current" />
               </button>
@@ -619,7 +620,7 @@ export function ChatComposer({
                 type="submit"
                 aria-label={activeLanguage.sendButtonLabel}
                 disabled={busy || capped || !input.trim()}
-                className="bg-yellow text-on-bright hover:bg-yellow-hover flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-md transition-colors disabled:cursor-default disabled:opacity-40"
+                className="bg-yellow text-on-bright hover:bg-yellow-hover flex h-11 w-11 flex-none cursor-pointer items-center justify-center rounded-lg transition-colors disabled:cursor-default disabled:opacity-40"
               >
                 <Icon name="send" size={20} />
               </button>
@@ -627,22 +628,27 @@ export function ChatComposer({
           </div>
           <div className="text-ink-2 flex flex-wrap items-center justify-between gap-x-3 px-0.5 text-sm">
             {onAssertiveChange && (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={assertive}
-                onClick={() => onAssertiveChange(!assertive)}
-                title="Retype a corrected sentence before you see the reply"
-                className="hover:text-ink flex min-h-11 cursor-pointer items-center gap-2 font-semibold"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`flex h-5 w-9 flex-none items-center rounded-full border p-0.5 transition-colors ${assertive ? 'bg-accent border-accent justify-end' : 'border-control bg-panel justify-start'}`}
-                >
-                  <span className={`h-3.5 w-3.5 rounded-full ${assertive ? 'bg-on-accent' : 'bg-ink-3'}`} />
-                </span>
-                Assertive mode
-              </button>
+              <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={assertive}
+                    onClick={() => onAssertiveChange(!assertive)}
+                    className="hover:text-ink flex min-h-11 cursor-pointer items-center gap-2 font-semibold"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-5 w-9 flex-none items-center rounded-full border p-0.5 transition-colors ${assertive ? 'bg-accent border-accent justify-end' : 'border-control bg-panel justify-start'}`}
+                    >
+                      <span className={`h-3.5 w-3.5 rounded-full ${assertive ? 'bg-on-accent' : 'bg-ink-3'}`} />
+                    </span>
+                    Assertive mode
+                  </button>
+                <HelpTip label="What is assertive mode?">
+                  If your message has a mistake, the reply stays hidden until you type the corrected sentence once.
+                  One try is enough, and it doesn&apos;t use up a message.
+                </HelpTip>
+              </div>
             )}
             <span className="hidden sm:inline">Tap any word in a reply to translate or save it.</span>
             {remaining !== null && messageCap > 0 && (

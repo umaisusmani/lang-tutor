@@ -191,7 +191,7 @@ export function GlossedText({
               <WordPopover
                 anchorRef={previewAnchorRef}
                 preferAbove
-                className="bg-ink text-paper pointer-events-none z-[100] rounded-[7px] px-[9px] py-[3px] text-xs font-normal whitespace-nowrap"
+                className="bg-ink text-paper pointer-events-none z-[100] rounded-md px-[9px] py-[3px] text-xs font-normal whitespace-nowrap"
               >
                 {entry.translation}
               </WordPopover>

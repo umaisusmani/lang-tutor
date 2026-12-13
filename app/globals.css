@@ -152,6 +152,12 @@
 
   --shadow-float: var(--shadow-float);
 
+  /* Corner radii, a step softer than Tailwind's 4 / 6 / 8 / 12px. */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.125rem;
+
   /* One family. `font-display` is the condensed/heavy voice for the wordmark,
      page titles and big numbers; `font-mono` is kept as an alias of the sans so
      the ~95 existing call sites keep rendering until each screen is migrated to

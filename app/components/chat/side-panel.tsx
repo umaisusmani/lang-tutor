@@ -422,7 +422,7 @@ export function ChatSidePanel({
                 turns.map((turn, index) => (
                   <div
                     key={`${index}-${turn.role}`}
-                    className={`max-w-[92%] rounded-[13px] px-3 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+                    className={`max-w-[92%] rounded-xl px-3 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
                       turn.role === 'user'
                         ? 'border-hair bg-yellow text-on-bright self-end border'
                         : 'border-hair bg-panel text-ink self-start border'

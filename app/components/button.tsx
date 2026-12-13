@@ -11,7 +11,7 @@ type ButtonProps = ButtonStyle & (
   | ({ href?: never } & ComponentProps<'button'>)
 );
 
-// Flat, 6px radius, 1px border. Primary and secondary buttons are playful: they
+// Flat, rounded-md, 1px border. Primary and secondary buttons are playful: they
 // lift off the page with a hard shadow on hover (the `.pop` rule in globals.css).
 // Every variant keeps a 1px border so a swap never changes the box size.
 const base = 'inline-flex items-center justify-center gap-2 rounded-md border font-semibold no-underline cursor-pointer transition-colors duration-120 ease-out disabled:cursor-default disabled:opacity-50';

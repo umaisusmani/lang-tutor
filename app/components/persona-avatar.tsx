@@ -3,9 +3,8 @@ import type { PersonaProfile } from '@/lib/personas';
 /**
  * The persona's round avatar, or their initial when the row has no image.
  *
- * A plain <img>, not next/image: the files are small SVGs from /public, which
- * next/image doesn't optimize anyway (it passes SVGs through untouched unless
- * dangerouslyAllowSVG is set), so it would only add a wrapper.
+ * A plain <img>, not next/image: avatars are small fixed files from /public,
+ * so there is nothing worth optimizing per request.
  *
  * alt="" is correct only because every current caller shows persona.name as
  * adjacent text -- the image is decorative in context. A future standalone
@@ -21,13 +20,15 @@ export function PersonaAvatar({
   className?: string;
 }) {
   const style = { width: size, height: size };
+  // The initial grows with the circle it sits in.
+  const initialStyle = { ...style, fontSize: Math.round(size * 0.42) };
 
   if (!persona.avatar_url) {
     return (
       <span
         aria-hidden
-        style={style}
-        className={`border-hair bg-yellow text-on-bright flex flex-none items-center justify-center rounded-full border text-sm font-extrabold ${className ?? ''}`}
+        style={initialStyle}
+        className={`border-hair bg-yellow text-on-bright flex flex-none items-center justify-center rounded-full border font-extrabold ${className ?? ''}`}
       >
         {persona.name.charAt(0)}
       </span>
@@ -42,7 +43,7 @@ export function PersonaAvatar({
       width={size}
       height={size}
       style={style}
-      className={`border-hair flex-none rounded-full border ${className ?? ''}`}
+      className={`border-hair flex-none rounded-full border object-cover ${className ?? ''}`}
     />
   );
 }

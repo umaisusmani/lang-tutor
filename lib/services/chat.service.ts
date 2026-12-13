@@ -62,6 +62,8 @@ export type ChatTurn = {
   conversation: Conversation | null;
   userMessageId: string | null;
   persona: PersonaProfile;
+  /** Tutor replies so far, which may be more than `messages` holds. */
+  replyCount: number;
 };
 
 export function lastUserMessageText(messages: LangTutorUIMessage[]): string {
@@ -86,8 +88,10 @@ export async function startChatTurn(input: {
   level: CefrLevel;
   messages: LangTutorUIMessage[];
   conversationId?: string | null;
+  replyCount?: number;
 }): Promise<ChatTurn> {
   const { userId, level, messages, conversationId } = input;
+  const replyCount = input.replyCount ?? messages.filter((message) => message.role === 'assistant').length;
   const userText = lastUserMessageText(messages);
 
   // Signed-in users get their turns persisted. The client sends the id of the
@@ -122,6 +126,7 @@ export async function startChatTurn(input: {
     conversation,
     userMessageId,
     persona: persona.profile,
+    replyCount,
   };
 }
 
@@ -135,7 +140,7 @@ export async function runChatTurn(
   turn: ChatTurn,
   writer: UIMessageStreamWriter<LangTutorUIMessage>,
 ): Promise<void> {
-  const { userId, level, messages, userText, conversation, userMessageId, persona } = turn;
+  const { userId, level, messages, userText, conversation, userMessageId, persona, replyCount } = turn;
 
   // Tells the client which conversation this landed in, so a brand new
   // chat's second message appends to the same one instead of forking a
@@ -161,8 +166,7 @@ export async function runChatTurn(
   // start from ones they haven't seen lately. Only worth a query on a turn that
   // will actually offer ideas, and started here so it overlaps the correction
   // call instead of delaying the reply.
-  const turnNumber = messages.filter((message) => message.role === 'assistant').length;
-  const offering = shouldOfferTopics(turnNumber, userText);
+  const offering = shouldOfferTopics(replyCount, userText);
   const recentTopics = userId && offering
     ? getRecentTopicIds(userId, conversation?.id)
     : Promise.resolve([]);
@@ -257,7 +261,7 @@ export async function runChatTurn(
   const weakPoints = await weakPointsRead;
   const topics = pickTopics({
     key: conversation?.id ?? messages[0]?.id ?? '',
-    turn: turnNumber,
+    turn: replyCount,
     level,
     learnerMessage: userText,
     previousReply: previousReplies[0],

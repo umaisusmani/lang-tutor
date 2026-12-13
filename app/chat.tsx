@@ -25,6 +25,7 @@ import { useStickToBottom } from '@/app/hooks/use-stick-to-bottom';
 import type { QuotaStatus } from '@/lib/quota';
 import { useTheme } from '@/app/hooks/use-theme';
 import { ASSERTIVE_COOKIE, assertiveGate } from '@/lib/assertive';
+import { createChatTransport } from '@/lib/chat-history';
 import type { LangTutorUIMessage } from '@/lib/chat-types';
 import type { Starter } from '@/lib/constants';
 import type { WordGloss } from '@/lib/gloss';
@@ -35,6 +36,8 @@ import type { CefrLevel } from '@/lib/prompts';
 import { sentenceContaining } from '@/lib/text';
 
 const LEVEL_COOKIE = 'cefr_level';
+
+const chatTransport = createChatTransport();
 
 function writeLevelCookie(level: CefrLevel) {
   document.cookie = `${LEVEL_COOKIE}=${level}; path=/; max-age=31536000; SameSite=Lax`;
@@ -95,6 +98,7 @@ export default function Chat({
   const conversationId = useRef(initialConversationId);
   const { messages, sendMessage, status, error, stop } = useChat<LangTutorUIMessage>({
     messages: initialMessages,
+    transport: chatTransport,
     // The whole request failed (model down, rate-limited upstream, a 500 from
     // startChatTurn). The inline message under the thread stays -- a reply
     // that never arrived should leave a mark in the conversation -- and this

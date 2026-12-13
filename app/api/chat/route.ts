@@ -38,7 +38,7 @@ export async function POST(req: Request) {
   const parsed = parseChatRequest(input);
   if (!parsed) return Response.json({ error: 'Invalid request.' }, { status: 400 });
 
-  const { messages, conversationId, level: requestedLevel } = parsed;
+  const { messages, conversationId, level: requestedLevel, replyCount } = parsed;
 
   const userId = await getCurrentUserId();
 
@@ -78,7 +78,7 @@ export async function POST(req: Request) {
   // if the dropdown's own save was the one that got lost.
   if (userId && level !== storedLevel) await updateCefrLevel(userId, level);
 
-  const turn = await startChatTurn({ userId, level, messages, conversationId });
+  const turn = await startChatTurn({ userId, level, messages, conversationId, replyCount });
 
   const stream = createUIMessageStream<LangTutorUIMessage>({
     // Returned, not fired-and-forgotten: the response stays open until this

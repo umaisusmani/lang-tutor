@@ -14,6 +14,7 @@ import { PersonaAvatar } from '@/app/components/persona-avatar';
 import { notifyError } from '@/app/components/toaster';
 import { TranslateButton, TranslationPanel } from '@/app/components/translation-panel';
 import { retypeMatches, type AssertiveGate } from '@/lib/assertive';
+import { MAX_CHAT_MESSAGE_CHARS } from '@/lib/chat-history';
 import type { LangTutorUIMessage } from '@/lib/chat-types';
 import type { Starter } from '@/lib/constants';
 import { hasCorrectionCard } from '@/lib/correction-card';
@@ -597,6 +598,7 @@ export function ChatComposer({
               value={input}
               onChange={(event) => onInputChange(event.currentTarget.value)}
               disabled={capped}
+              maxLength={MAX_CHAT_MESSAGE_CHARS}
               aria-label={retyping ? 'Type the corrected sentence' : `Message in ${activeLanguage.name}`}
               placeholder={retyping ? 'Type the corrected sentence' : activeLanguage.composerPlaceholder}
               className="text-ink placeholder:text-ink-3 min-h-9 min-w-0 flex-1 bg-transparent text-lg outline-none"

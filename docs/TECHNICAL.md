@@ -170,7 +170,7 @@ lib/
   topics.ts                pickTopics(): conversation ideas for this turn
   weak-points.ts           which mistakes recur, and how they steer ideas
   assertive.ts             the held-reply gate and retype comparison
-  chat-request.ts, chat-types.ts, correction-card.ts, quota.ts, auth-redirect.ts
+  chat-request.ts, chat-history.ts, chat-types.ts, correction-card.ts, quota.ts, auth-redirect.ts
   srs.ts, review-session.ts, mask-target.ts, cloze.ts (unused), text.ts, word-units.ts
   sanitize-note-html*.ts   one allow-list, with a browser and a server parser
   starter-vocab/           starter word lists (German; the Turkish files are empty)
@@ -202,9 +202,11 @@ app/ (controllers, UI)  →  lib/services/*  →  lib/supabase/*  →  Postgres
 ### 4.1 `app/api/chat/route.ts` (controller)
 
 1. Read a body of at most 128,000 characters, then validate
-   `{ messages, conversationId, level }` with `lib/chat-request.ts`. The client
-   sends the whole message list, as `useChat` does by default, plus the level
-   currently shown in its own UI. Validation caps the transcript at 40
+   `{ messages, conversationId, level, replyCount }` with
+   `lib/chat-request.ts`. The client sends recent text only
+   (`lib/chat-history.ts`), the tutor's true reply count for pacing
+   conversation ideas, and the level shown in its own UI. Validation caps the
+   transcript at 40
    messages / 48,000 text characters, requires a final non-empty user message,
    validates the optional conversation UUID and CEFR level, and discards all
    UI-only data parts before the history reaches the model. Invalid requests
@@ -1075,8 +1077,9 @@ done is in [ROADMAP.md](../ROADMAP.md), not here.
   `lib/personas.ts` and `public/avatars/`); the project doesn't want
   AI-generated art, so this needs real artwork, not another generation
   attempt.
-- **The whole message list is sent every turn.** Nothing trims history before
-  `streamText`, so the reply prompt grows with the conversation.
+- **The reply only sees recent history.** The browser sends at most the last
+  40 messages, text only (`lib/chat-history.ts`), so the tutor forgets the
+  start of a very long chat.
 - **Assertive mode lives in the browser.** A reload reveals a held reply, the
   retype isn't saved, and the switch doesn't follow the learner to another
   device. The Ask panel's chat context can include a reply still hidden on

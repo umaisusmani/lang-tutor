@@ -13,6 +13,7 @@ import { Chip } from '@/app/components/pill';
 import { PersonaAvatar } from '@/app/components/persona-avatar';
 import { notifyError } from '@/app/components/toaster';
 import { TranslateButton, TranslationPanel } from '@/app/components/translation-panel';
+import { retypeMatches, type AssertiveGate } from '@/lib/assertive';
 import type { LangTutorUIMessage } from '@/lib/chat-types';
 import type { Starter } from '@/lib/constants';
 import { hasCorrectionCard } from '@/lib/correction-card';
@@ -184,6 +185,11 @@ type ChatThreadProps = {
   onSaveWord: (entry: WordGloss[number], source: VocabSource, sourceText: string) => void;
   onSaveGrammarNote: (note: string, exampleSentence: string, category: string) => Promise<{ ok: boolean }>;
   onExplain: (key: string, request: ExplanationRequest) => void;
+  /** Assertive mode: the turn whose reply is being held back, by the index of
+   * the learner's message. */
+  held?: { index: number; state: Exclude<AssertiveGate, 'open'> };
+  /** What the learner typed to unlock a reply, keyed by the same index. */
+  retypes?: Readonly<Record<number, string>>;
 };
 
 export function ChatThread({
@@ -200,13 +206,17 @@ export function ChatThread({
   onSaveWord,
   onSaveGrammarNote,
   onExplain,
+  held,
+  retypes = {},
 }: ChatThreadProps) {
   const busy = status === 'submitted' || status === 'streaming';
 
   return (
     <main className="flex min-h-full flex-col gap-8 px-4 pt-6 pb-6">
       <p className="sr-only" role="status">
-        {busy ? 'The tutor is replying.' : messages.length > 0 ? 'Reply complete.' : ''}
+        {held?.state === 'retype'
+          ? 'Type the corrected sentence to see the reply.'
+          : busy ? 'The tutor is replying.' : messages.length > 0 ? 'Reply complete.' : ''}
       </p>
       {messages.map((message, messageIndex) => {
         const text = messageText(message);
@@ -227,6 +237,7 @@ export function ChatThread({
           const checkedClean = !!meta?.part && !meta.part.data.hasMistake && !meta.part.data.usedEnglish;
           const correctionKey = reply ? `${reply.id}-corr` : '';
           const correction = meta?.correction;
+          const retype = retypes[messageIndex];
           return (
             <div key={message.id} className="flex flex-col items-end gap-2">
               <div className="bg-accent text-on-accent max-w-[82%] animate-[fade-from-right_180ms_ease-out] rounded-[12px_12px_4px_12px] px-4 py-2.5 text-lg leading-[1.45] break-words whitespace-pre-wrap">
@@ -251,6 +262,8 @@ export function ChatThread({
                 <div className="w-full max-w-[34rem]">
                   <CorrectionCard
                     correction={correction}
+                    // Open while the learner is copying it.
+                    defaultOpen={held?.state === 'retype' && held.index === messageIndex}
                     priorUserText={messageText(message, ' ')}
                     translationOpen={openPanels[correctionKey] ?? false}
                     explanation={explanations[correctionKey] ?? meta?.storedExplanations?.correction ?? undefined}
@@ -267,6 +280,35 @@ export function ChatThread({
                       original: messageText(message, ' '),
                     })}
                   />
+                </div>
+              )}
+              {retype !== undefined && correction?.correction && (
+                <div className="flex max-w-[82%] flex-col items-end gap-1 text-right">
+                  <p className="text-ink text-lg break-words">{retype}</p>
+                  {retypeMatches(retype, correction.correction, text) ? (
+                    <span className="text-ink-2 flex items-center gap-1.5 text-sm">
+                      <Icon name="check" size={16} /> That matches
+                    </span>
+                  ) : (
+                    <span className="text-ink-2 text-sm">Not quite the same. Compare it with the correction.</span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        if (held && messageIndex === held.index + 1) {
+          return (
+            <div key={message.id} className="flex max-w-[92%] items-start gap-3">
+              <PersonaAvatar persona={persona} size={32} className="mt-[3px]" />
+              {held.state === 'retype' ? (
+                <p className="text-ink-2 border-control animate-[fade-rise_240ms_ease-out] rounded-lg border border-dashed px-4 py-2.5 text-base">
+                  {persona.name}&apos;s reply is waiting. Type the corrected sentence to see it.
+                </p>
+              ) : (
+                <div className="text-xl leading-[1.6]">
+                  <span className="bg-accent inline-block h-[18px] w-[9px] animate-[blink_1s_step-end_infinite] align-[-3px]" />
                 </div>
               )}
             </div>
@@ -367,6 +409,7 @@ export function ChatThread({
 
 function CorrectionCard({
   correction,
+  defaultOpen = false,
   priorUserText,
   translationOpen,
   explanation,
@@ -379,6 +422,7 @@ function CorrectionCard({
   onExplain,
 }: {
   correction: Correction;
+  defaultOpen?: boolean;
   priorUserText: string;
   translationOpen: boolean;
   explanation: string | undefined;
@@ -393,7 +437,7 @@ function CorrectionCard({
   // Collapsed by default -- the summary line below already says enough to
   // not miss it, and opening every correction automatically was pushing the
   // composer off-screen on mobile after every single reply.
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [savingNote, setSavingNote] = useState(false);
   const [noteSaved, setNoteSaved] = useState(false);
   // One tap saves the explanation as a note, filed under the mistake type;
@@ -506,6 +550,9 @@ export function ChatComposer({
   remaining = null,
   messageCap = 0,
   signedIn = false,
+  assertive = false,
+  onAssertiveChange,
+  retyping = false,
   onInputChange,
   onSend,
   onStop,
@@ -521,6 +568,11 @@ export function ChatComposer({
   remaining?: number | null;
   messageCap?: number;
   signedIn?: boolean;
+  assertive?: boolean;
+  /** Omit to leave the assertive-mode switch out. */
+  onAssertiveChange?: (next: boolean) => void;
+  /** The next send is the learner's attempt at a correction, not a message. */
+  retyping?: boolean;
   onInputChange: (value: string) => void;
   onSend: (text: string) => void;
   /** Lets the learner cancel a reply that's still being sent or streamed in,
@@ -545,8 +597,8 @@ export function ChatComposer({
               value={input}
               onChange={(event) => onInputChange(event.currentTarget.value)}
               disabled={capped}
-              aria-label={`Message in ${activeLanguage.name}`}
-              placeholder={activeLanguage.composerPlaceholder}
+              aria-label={retyping ? 'Type the corrected sentence' : `Message in ${activeLanguage.name}`}
+              placeholder={retyping ? 'Type the corrected sentence' : activeLanguage.composerPlaceholder}
               className="text-ink placeholder:text-ink-3 min-h-9 min-w-0 flex-1 bg-transparent text-lg outline-none"
             />
             {/* Send and Stop are the same 44px square in the same place, so the
@@ -571,7 +623,25 @@ export function ChatComposer({
               </button>
             )}
           </div>
-          <div className="text-ink-2 flex items-center justify-between gap-3 px-0.5 text-sm">
+          <div className="text-ink-2 flex flex-wrap items-center justify-between gap-x-3 px-0.5 text-sm">
+            {onAssertiveChange && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={assertive}
+                onClick={() => onAssertiveChange(!assertive)}
+                title="Retype a corrected sentence before you see the reply"
+                className="hover:text-ink flex min-h-11 cursor-pointer items-center gap-2 font-semibold"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex h-5 w-9 flex-none items-center rounded-full border p-0.5 transition-colors ${assertive ? 'bg-accent border-accent justify-end' : 'border-control bg-panel justify-start'}`}
+                >
+                  <span className={`h-3.5 w-3.5 rounded-full ${assertive ? 'bg-on-accent' : 'bg-ink-3'}`} />
+                </span>
+                Assertive mode
+              </button>
+            )}
             <span className="hidden sm:inline">Tap any word in a reply to translate or save it.</span>
             {remaining !== null && messageCap > 0 && (
               <span className="ml-auto">

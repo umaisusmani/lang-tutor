@@ -9,22 +9,25 @@ German conversation practice with an AI tutor — currently a specific persona, 
 - **Conversation at your level, with a persona.** Pick a CEFR level (A1–C1). The tutor keeps its German at that level — strictly, at A1/A2 — and the correction check gets stricter as the level goes up. At A1 it ignores a dropped article, but at C1 it doesn't. You're chatting with a specific character, not a generic assistant; she talks about herself and doesn't ask a question in every reply.
 - **English is fine when you don't know a word.** Write the English word if you're stuck — the tutor understands it and uses the German word naturally in her reply. If what you wrote otherwise has no grammar mistake, you still get an "in German" card showing how to say it.
 - **Corrections.** When your message has a mistake, you get the corrected sentence with the changed words highlighted, a short explanation, and the mistake type (word order, case, gender/article, verb conjugation, and so on).
+- **Assertive mode.** Turn it on under the message box and, when you make a mistake, the reply waits until you've typed the corrected sentence once.
+- **It keeps things fresh.** The tutor brings up new things from her week, and for signed-in learners gives natural chances to practise what they often get wrong.
 - **Translation and word lookup.** Hover a word for a quick translation, or tap it for its dictionary form and a **+** to save it. The **translate** button opens the whole-sentence translation, plus an **explain grammar** button for a short plain-English breakdown — saved to history once generated, so reopening it is free.
-- **Vocab page** (`/vocab`). Search, sort, and filter saved words, then tap a card to reveal its meaning, a personal note you can add, and whether it's ready to review or missing a meaning.
-- **Flashcards** (`/vocab`). One **Practice** button: reviews due words first, then offers to keep going with extra practice once they're done. A small share of extra-practice rounds introduces new words from a starter list. Discover offers 10 new words at a time, meaning and example shown right away.
-- **Grammar notes** (`/vocab`). Save a correction's explanation — editable first — as a standalone note from chat, or jot your own note on any saved word. View, edit, or delete them from the "My notes" filter on `/vocab`. No scheduling: it's a notebook, not a flashcard deck.
+- **Words** (`/vocab`). Search, sort, filter and edit saved words, or hide the meanings to test yourself.
+- **Flashcards** (`/vocab`). Reviews due words first, then offers extra practice, with an undo for a mis-tapped rating. Discover offers new words from a starter list.
+- **Notes** (`/notes`). Save a correction's explanation in one tap, or write your own notes with formatting and categories.
 - **Add a word** (`/vocab`). Type a German or English word; it searches a starter word list (typos are fine) and, if nothing matches, looks it up with the model instead.
 - **Chat history.** Conversations are saved, with their corrections, translations and grammar explanations, and you can reopen or delete them from the chat menu. The logo always opens a new chat.
-- **Ask side panel.** Signed-in learners can ask short German questions or paste a sentence for a translation and brief grammar note. Ask uses `openai/gpt-oss-20b` on Groq and keeps its short thread in browser memory for the current page visit.
+- **Ask side panel.** Signed-in learners can ask short German questions or paste a sentence for a translation and brief grammar note. Ask keeps its short thread in browser memory for the current page visit.
 - **Translate side-panel tab.** Signed-in learners can translate a word or short sentence between German and English, switching direction with the swap button. It uses Azure Translator and has a separate daily allowance.
 - **Try before signing in.** You can send 5 messages a day without an account. Sign in with email/password (you confirm the address with a code sent by email) or Google for 35 a day, and to save your progress.
+- **Settings.** Change your password, export your data or delete your account.
 - **Install it.** Starvogel is an installable web app — look for "Install app" in the account menu.
 
 Daily limits reset at 00:00 UTC. Ask submissions use the same allowance as chat messages; grammar explanations do not use that allowance. Translate has its own caps: 50 lookups per signed-in user and 300 app-wide per day, with a 200-character input limit. A banner above the chat box shows when your message limit or the shared app-wide cap is reached and when it resets. See the [roadmap](ROADMAP.md) for remaining work.
 
 ## How a message is handled
 
-Each message you send makes three LLM calls, all to `openai/gpt-oss-120b` on Groq. "Explain grammar" adds a call only when requested. Ask is a separate, signed-in-only call to `openai/gpt-oss-20b`:
+Each message you send makes a reply, a correction check and a translation call, all to `openai/gpt-oss-120b` on Groq (the check takes a second look at a clean message). "Explain grammar" adds a call only when requested. Ask is a separate, signed-in-only call:
 
 ```
 your message ──┬──► reply           streamed to you as it's written   lib/reply.ts, lib/services/chat.service.ts
@@ -83,7 +86,9 @@ npm run dev                  # http://localhost:3000
 | `AZURE_TRANSLATOR_REGION` | same Azure page → Location/Region (for example `eastus`) | Server-only: Translator region header. |
 | `GLOBAL_DAILY_MESSAGE_CAP` | optional | Messages the whole app serves per UTC day. Defaults to 300. |
 
-**Groq model access:** Ask needs `openai/gpt-oss-20b` allowed for the project associated with `GROQ_API_KEY`. If the project uses an "Only Allow" model list, add it under Groq → Settings → Projects → Limits; a blocked model returns 403.
+**Groq model access:** the project behind `GROQ_API_KEY` must allow `openai/gpt-oss-120b`.
+
+**Turkish build:** set `NEXT_PUBLIC_APP_LANGUAGE=tr` and both Supabase schema variables to `tr` (see `.env.example`), and apply `supabase/migrations/tr/`.
 
 **Database:** run the migrations in [supabase/migrations/](supabase/migrations/) in order, either with `supabase db push` or by pasting each file into the Supabase SQL editor. They create every table with row-level security turned on.
 
@@ -101,7 +106,8 @@ npm run dev                  # http://localhost:3000
 | `npm run build` | Production build |
 | `npm run lint` | ESLint |
 | `npm run eval` | Run every eval suite (see below) |
-| `npm test` | Unit tests for the pure helpers (flashcard scheduling, cloze, text) |
+| `npm test` | Unit tests for the pure helpers |
+| `npm run test:ui` | Component tests |
 | `npm run docs:status` | List code commits the docs haven't caught up with |
 
 ## Evals
@@ -114,13 +120,13 @@ npm run eval -- correction   # just the correction check
 npm run eval -- gloss        # just the lemma rules
 npm run eval -- reply        # just the reply prompt (level limits, question rate)
 npm run eval -- ask          # Ask panel: format and known German grammar traps
-ASK_EVAL_MODEL=openai/gpt-oss-120b npm run eval -- ask  # compare with main-chat model
+ASK_EVAL_MODEL=openai/gpt-oss-20b npm run eval -- ask   # compare another model
 ```
 
 - **Correction** ([evals/cases.ts](evals/cases.ts)): 27 cases. Each one says whether a sentence has a mistake and what type. The set includes correct sentences, so over-correction is caught too, pairs where the same sentence should pass at A1 but be flagged at C1, English words that should be recognized as stand-ins rather than mistakes, and missing umlauts or capitalization that should be accepted.
 - **Reply** ([evals/reply-level-cases.ts](evals/reply-level-cases.ts)): checks the tutor's own replies, not just the correction check — that A1/A2 stay within hard sentence-length and tense limits, that it never talks like a helper, that an English word the learner used comes back in German, and that it doesn't ask a question in every single reply.
 - **Gloss** ([evals/gloss-cases.ts](evals/gloss-cases.ts)): each case lists the words that matter in a sentence and the lemma each one should get. Each case runs 3 times and passes only if all 3 runs are right, because a lemma that changes between runs is a word that ends up in your vocab twice. Some of the cases are controls, which check that ordinary words are *not* merged into a phrase.
-- **Ask** ([evals/ask-cases.ts](evals/ask-cases.ts)): eight short sentence and question cases check output format, translations, and specific grammar regressions. It prints every answer for manual review and totals input/output tokens. Use `ASK_EVAL_MODEL` to compare 20B with 120B using the same prompt; passing the automated checks does not prove every grammar claim is correct.
+- **Ask** ([evals/ask-cases.ts](evals/ask-cases.ts)): eight short sentence and question cases check output format, translations, and specific grammar regressions. It prints every answer for manual review and totals input/output tokens. Use `ASK_EVAL_MODEL` to compare another model using the same prompt; passing the automated checks does not prove every grammar claim is correct.
 
 Each case prints ✓ or ✗ with the wrong lemmas listed, and the runner exits with an error if any case fails. The gloss suite takes a few minutes on Groq's free tier because it waits out the per-minute token limit instead of failing.
 
@@ -139,7 +145,8 @@ app/
   api/translate/route.ts signed-in Azure Translate endpoint
   api/explain/route.ts   on-demand grammar explanations
   hooks/use-theme.ts     shared local theme store for client pages
-  vocab/                 the saved-words page (click-to-reveal cards) and its server actions
+  vocab/                 the saved-words page, flashcards and their server actions
+  notes/, settings/      notes page; account settings
   conversations/         delete-chat action
   login/, auth/          sign-in pages, server actions, OAuth callback
   components/            header, logo, toasts, confirm dialog, per-word hover/tap menu,
@@ -149,7 +156,10 @@ lib/
   chat-request.ts        validates and bounds public chat requests before quota/model use
   prompts.ts             every system prompt, including LEMMA_RULES
   reply.ts               the reply call's shared model/prompt settings
-  ask.ts                 short Ask answers on Groq 20B
+  ask.ts                 short Ask answers
+  languages/             German and Turkish language packs
+  topics.ts              conversation ideas per turn
+  assertive.ts           assertive mode's held-reply rules
   translator.ts          Azure Dictionary Lookup and Text Translate adapter
   explain.ts             the on-demand grammar-explanation call
   tutor.ts               correction check

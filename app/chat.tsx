@@ -2,7 +2,7 @@
 
 import { useChat } from '@ai-sdk/react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { saveLevel } from '@/app/auth/actions';
 import {
@@ -24,6 +24,7 @@ import { useQuota } from '@/app/hooks/use-quota';
 import { useStickToBottom } from '@/app/hooks/use-stick-to-bottom';
 import type { QuotaStatus } from '@/lib/quota';
 import { useTheme } from '@/app/hooks/use-theme';
+import { ASSERTIVE_COOKIE, assertiveGate } from '@/lib/assertive';
 import type { LangTutorUIMessage } from '@/lib/chat-types';
 import type { Starter } from '@/lib/constants';
 import type { WordGloss } from '@/lib/gloss';
@@ -41,6 +42,7 @@ function writeLevelCookie(level: CefrLevel) {
 
 export default function Chat({
   initialLevel,
+  initialAssertive = false,
   userEmail,
   userName,
   initialQuota,
@@ -54,6 +56,7 @@ export default function Chat({
   persona,
 }: {
   initialLevel: CefrLevel;
+  initialAssertive?: boolean;
   userEmail: string | null;
   userName: string | null;
   initialQuota: QuotaStatus;
@@ -68,6 +71,11 @@ export default function Chat({
 }) {
   const [input, setInput] = useState('');
   const [level, setLevel] = useState<CefrLevel>(initialLevel);
+  const [assertive, setAssertive] = useState(initialAssertive);
+  // The latest turn sent with assertive mode on, as the index of the learner's
+  // message. Restored history is never held: only turns sent from here.
+  const [gatedIndex, setGatedIndex] = useState<number | null>(null);
+  const [retypes, setRetypes] = useState<Record<number, string>>({});
   const router = useRouter();
   const confirm = useConfirm();
   const { theme, setTheme } = useTheme();
@@ -139,9 +147,15 @@ export default function Chat({
     return set;
   }, [initialSavedLemmas, messages, locallySaved]);
   const { scrollerRef, contentRef, hasNewMessage, onScroll, scrollToBottom } = useStickToBottom(messages.length);
+  // After the render that reveals a held reply, so there is something to scroll to.
+  useLayoutEffect(() => { scrollToBottom(); }, [retypes, scrollToBottom]);
 
   const busy = status === 'submitted' || status === 'streaming';
   const capped = quota.reason !== null || remaining <= 0;
+  const gate = assertiveGate(messages, gatedIndex, busy, gatedIndex !== null && gatedIndex in retypes);
+  // Typing the correction isn't a new message, so neither a reply still
+  // finishing up nor a spent daily allowance may block it.
+  const retyping = gate === 'retype';
   // The narrower case the takeover card answers to: the learner's own daily
   // cap, not a shared-limit or allowance-check failure, which keep the
   // smaller banner and a still-visible (if disabled) composer.
@@ -155,6 +169,13 @@ export default function Chat({
     setLevel(next);
     writeLevelCookie(next);
     if (userEmail) void saveLevel(next);
+  }
+
+  function handleAssertiveChange(next: boolean) {
+    setAssertive(next);
+    // Switching off releases a held reply; switching back on must not re-hide it.
+    if (!next) setGatedIndex(null);
+    document.cookie = `${ASSERTIVE_COOKIE}=${next ? '1' : '0'}; path=/; max-age=31536000; SameSite=Lax`;
   }
 
   /**
@@ -266,7 +287,15 @@ export default function Chat({
 
   function send(text: string) {
     const trimmed = text.trim();
-    if (!trimmed || busy || capped) return;
+    if (!trimmed) return;
+    if (retyping && gatedIndex !== null) {
+      // One attempt, right or wrong, and the reply is shown.
+      setRetypes((current) => ({ ...current, [gatedIndex]: trimmed }));
+      setInput('');
+      return;
+    }
+    if (busy || capped) return;
+    setGatedIndex(assertive ? messages.length : null);
     scrollToBottom();
     // `level` rides along so the reply uses the level on screen, not whatever
     // the profile holds -- see the route for the race this closes.
@@ -355,6 +384,8 @@ export default function Chat({
                       return saveGrammarNoteAction(note, exampleSentence, categoryId);
                     }}
                     onExplain={explain}
+                    held={gatedIndex !== null && gate !== 'open' ? { index: gatedIndex, state: gate } : undefined}
+                    retypes={retypes}
                   />
                 )}
               </div>
@@ -372,14 +403,17 @@ export default function Chat({
 
           <ChatComposer
             input={input}
-            busy={busy}
-            capped={capped}
-            hideInput={cappedByUser}
+            busy={busy && !retyping}
+            capped={capped && !retyping}
+            hideInput={cappedByUser && !retyping}
+            assertive={assertive}
+            onAssertiveChange={handleAssertiveChange}
+            retyping={retyping}
             remaining={remaining}
             messageCap={messageCap}
             signedIn={userEmail !== null}
             quotaNotice={
-              <QuotaBanner
+              retyping ? null : <QuotaBanner
                 quota={quota}
                 signedIn={userEmail !== null}
                 onRetry={() => void refreshQuota()}

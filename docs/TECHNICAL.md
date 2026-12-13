@@ -1,50 +1,27 @@
 # Starvogel — Technical Documentation
 
-> State of the codebase as of 2026-11-03 (`35df25c`). This describes
-> what is **built**. Feature status is in [ROADMAP.md](../ROADMAP.md); design
-> notes live in local `plans/*.md` files that aren't committed. For the
-> user-facing overview, see [README.md](../README.md). Where a plan and the
-> code disagree, the code is right. Section 11 lists where the build departed
-> from the original design.
-> The original UX findings and current verification gaps are recorded in [UI_AUDIT.md](UI_AUDIT.md).
-> A source-level review of every Groq-backed prompt is in [AI_PROMPT_AUDIT.md](AI_PROMPT_AUDIT.md).
+> State of the codebase as of 2026-12-07: `dfa11f8`, plus assertive mode,
+> committed together with this revision. This describes what is **built**.
+> Feature status is in [ROADMAP.md](../ROADMAP.md); design notes live in local
+> `plans/*.md` files that aren't committed. For the user-facing overview, see
+> [README.md](../README.md). Where a plan and the code disagree, the code is
+> right. Section 11 lists where the build departed from the original design.
+> The original UX findings are recorded in [UI_AUDIT.md](UI_AUDIT.md) and a
+> review of the Groq prompts in [AI_PROMPT_AUDIT.md](AI_PROMPT_AUDIT.md); both
+> predate the redesign.
 >
-> **Recent changes since the 2026-10-29 revision (`a3194e1` → `0e357bc`,
-> `35df25c`):** The chat thread now **sticks to the bottom** instead of
-> calling `scrollIntoView` on every streamed chunk (`useStickToBottom`,
-> `app/hooks/use-stick-to-bottom.ts`): it follows new content while the
-> learner is near the bottom, leaves them alone otherwise, and surfaces a
-> "↓ new message" pill when a new message arrives while they're scrolled up.
-> The correction card is **collapsible** (open by default, a ▾ arrow
-> collapses it to a one-line "N words fixed" summary) and gets a **"+ save as
-> note"** control next to its explanation (§8.2, §8.3). A design-system pass
-> made buttons pill-shaped, added a visible `Pill`/chip style for small
-> actions (replacing bare underlined text), replaced the native `<select>`
-> with a custom keyboard-accessible listbox, and portalled word tooltips
-> (`WordPopover`) so they clear their containers' `overflow` and the side
-> panel's `<dialog>` top layer. `/vocab`'s review flow collapsed **Review due
-> words** and **Extra practice** into one mode-aware **Practice** button,
-> with a due round ending in a "Keep practising" prompt and ~25% new
-> (starter-list) words mixed into extra practice; **Discover** grew from 3 to
-> 10 words per session with meanings fetched in one batched call instead of
-> one call per word. Translate skips the extra gloss call for a single
-> non-noun dictionary word (Azure's dictionary lookup already has the
-> meaning). `AddWord` (`/vocab`) gained **typo-tolerant fuzzy search** over
-> the starter list and an **AI lookup beyond it** (`lib/word-lookup.ts`,
-> same Groq model, costs one Translate-allowance unit) for German or English
-> input the starter list doesn't have. A new **grammar notes** feature
-> (`grammar_notes` table, migration `0009`) lets a learner save a
-> correction's explanation as a standalone note, edit or delete it from a
-> "My notes" filter on `/vocab`, and add a personal free-text note to any
-> saved word — deliberately simpler than the planned F4 grammar cards (no
-> FSRS, no scheduling; see §11). The site header's separate "chat" link and
-> "chats" menu merged into one "chat" trigger, the mobile hamburger is gone
-> (nav lives in the account dropdown instead), and the app is now an
-> **installable PWA** (`app/manifest.ts`, generated icons, an "Install app"
-> row in the account menu). Auth copy picked up two small fixes ("Los
-> geht's." on sign-up, a plainer OTP-entry line) and the Supabase
-> confirm-signup email template was rewritten to match current colors/fonts
-> and drop its old copy. See §2, §6, §8, §11, §12.
+> **Changes since the 2026-11-03 revision (`35df25c`):** one codebase now
+> serves two languages, German (Starvogel) and Turkish (Starkuş), through
+> **language packs** (§2.1). The UI was **redesigned**: a global header and
+> phone tab bar, a chat sub-bar, corrections under the learner's own message,
+> a Words list, a full-screen Practice overlay with undo, a Notes page with a
+> rich editor and categories, and a Settings page with password change, data
+> export and account deletion (§8). The tutor is offered **conversation
+> ideas**, remembers which ones it has used, and leans toward the learner's
+> **weak points** (§5.2). The correction check takes a **second look** at a
+> clean verdict. Ask moved to `gpt-oss-120b`. **Assertive mode** holds a reply
+> until the learner retypes a corrected sentence (§8.2). Migrations
+> 0010-0014 are applied (§6).
 
 ## Contents
 
@@ -73,9 +50,12 @@ makes **three LLM calls**:
 
 | Call | Input | Output | When |
 |---|---|---|---|
-| **Reply** | full conversation, persona, level, "no question after two question-ending replies in a row" guidance | streamed German reply | immediately |
+| **Reply** | full conversation, persona, level, per-turn notes (§5.2) | streamed target-language reply | immediately |
 | **Correction** | the learner's last message only | `{hasMistake, usedEnglish, mistakeType, correction, correctionTranslation, explanation, correctionGloss}` | immediately, in parallel with the reply |
 | **Gloss** | the finished reply text | `{translation, words: {word, lemma, lemmaTranslation, translation}[]}` | after the reply finishes |
+
+The correction "call" can be more than one: a verdict with nothing to show is
+checked a second time, and a corrected sentence is then glossed (§5.1).
 
 A **fourth call is on demand**: `/api/explain` streams a plain-language
 grammar explanation of a reply or a correction, only when the learner clicks
@@ -83,11 +63,11 @@ grammar explanation of a reply or a correction, only when the learner clicks
 below.
 
 The **Ask side panel** has its own `POST /api/ask` route. Signed-in learners
-can ask a question or paste a sentence; one `openai/gpt-oss-20b` call returns
+can ask a question or paste a sentence; one `openai/gpt-oss-120b` call returns
 a short answer, or a translation with one or two grammar notes. Ask receives
 only six recent chat messages and four recent panel turns, each clipped to
 420 characters. The panel thread stays in client memory for the current page
-visit and does not become roleplay history. The visible edge tab opens a
+visit and does not become roleplay history. The header's Tools button opens a
 sign-up modal for anonymous visitors; the route independently returns 401
 before quota or Groq use.
 
@@ -114,7 +94,7 @@ POST /api/explain ────────────────────�
                                          (saved onto the message row if signed in)
 
 POST /api/ask ─────────────────────────► route.ts (signed-in Ask submission)
-   ◄── plain-text stream ─────────────────── streamAskAnswer (20B) ──────────► Groq
+   ◄── plain-text stream ─────────────────── streamAskAnswer ─────────────────► Groq
 ```
 
 ## 2. Stack and runtime
@@ -125,9 +105,11 @@ POST /api/ask ──────────────────────
 | Language | TypeScript 5 | `@/` path alias to repo root |
 | Styling | Tailwind CSS v4 (`@tailwindcss/postcss`) | Theme tokens in `app/globals.css`; light/dark via `data-theme` |
 | AI | Vercel AI SDK v6 (`ai`, `@ai-sdk/react`, `@ai-sdk/groq`) | Groq called directly with the project's own key, not through AI Gateway |
-| Model | `openai/gpt-oss-120b` for the three chat calls and grammar explanations; `openai/gpt-oss-20b` for Ask | Groq direct, low reasoning effort |
+| Model | `openai/gpt-oss-120b` for every call | Groq direct, low reasoning effort |
 | Validation | Zod v4 | Structured-output schemas for correction and gloss |
 | DB + Auth | Supabase (Postgres + Auth) via `@supabase/ssr` | Provisioned through the Vercel Marketplace |
+| Notes editor | TipTap (`@tiptap/*`), `parse5` for server-side sanitizing | §8.3 |
+| Fonts | Bricolage Grotesque (variable); Baloo 2 as the Turkish display face | `next/font/google`, `app/layout.tsx` |
 | Toasts | `sonner` | Wrapped in `app/components/toaster.tsx` |
 | Hosting | Vercel (Fluid Compute, Node runtime) | GitHub-connected auto deploys |
 | Evals | `tsx` script against real Groq | `npm run eval` |
@@ -138,93 +120,68 @@ POST /api/ask ──────────────────────
 **Why Groq direct, not AI Gateway:** the project aims for zero billing
 exposure. A free-tier Groq key has no spend surface at all.
 
+### 2.1 Language packs and the two deployments
+
+`lib/languages/` holds one `LanguagePack` object per language (`de.ts`,
+`tr.ts`): app name and colours, UI copy, persona fallback, level guidance,
+correction rules, mistake taxonomy, lemma rules, translator directions and,
+for German only, conversation ideas (`de-topics.ts`) and weak-point focus
+(`de-focus.ts`). `NEXT_PUBLIC_APP_LANGUAGE` picks the pack at build time and
+defaults to `de`. Code outside `lib/languages/` reads `activeLanguage`.
+
+The two apps share a Supabase project and sign-in but not data: German uses
+the `public` schema, Turkish the `tr` schema (`NEXT_PUBLIC_SUPABASE_SCHEMA` /
+`SUPABASE_SCHEMA`). Turkish migrations live in `supabase/migrations/tr/`, so a
+schema change has to be written twice.
+
 ## 3. Repository layout
 
 ```
 app/
-  page.tsx                 Server Component: loads user, level, persona, conversation, saved lemmas; renders <Chat>
-  chat.tsx                 Client orchestrator: useChat, conversation state, word saving, explain-grammar
-  layout.tsx               Root layout, fonts, <ConfirmProvider>, <AppToaster>
-  globals.css              Tailwind v4 + theme tokens, gloss-panel transitions
-  api/chat/route.ts        POST /api/chat — thin controller
-  api/ask/route.ts         POST /api/ask — signed-in short-answer text stream
-  api/explain/route.ts     POST /api/explain — on-demand grammar explanation, text/plain stream
-  auth/actions.ts          Server Actions: signIn, signUp, verifySignupCode, resendConfirmation,
-                           signInWithGoogle, signOut, saveLevel, saveTimezone
-  auth/callback/route.ts   OAuth code → session exchange
-  auth/confirm/route.ts    Email-link fallback: token_hash → verifyOtp → session
-  conversations/actions.ts deleteConversationAction
-  vocab/                   /vocab page; vocab-browser (list <-> session switch + "Start session");
-                           vocab-grid (tap-to-reveal word cards); flashcard-session (Anki-style
-                           flip-card session); actions: saveVocabAction, deleteVocabAction,
-                           startSessionAction, gradeCardAction
-  review/page.tsx          redirects to /vocab (old links)
-  login/page.tsx           Email/password + Google sign-in form, and the "enter the code"
-                           screen (ConfirmCodeScreen) shown after signup; `?mode=signup` opens registration
-  components/              chat/ (thread, welcome state, composer, Ask side panel and rate-limit UI),
-                           PageHeader (SiteHeader plus level/theme state for /vocab),
-                           SiteHeader (level, chats menu, vocab link with due badge, sign-out; now a 1080px sibling of the
-                           860px content column, not nested inside it), Brand, ConfirmModal, Toaster,
-                           GlossedText (per-word hover/tap menu + save), TranslationPanel (sentence
-                           translation + explain-grammar), PersonaAvatar, vocab-chips (DEPRECATED)
-  hooks/use-theme.ts       Shared localStorage-backed theme store for chat and non-chat headers
+  page.tsx                 Server Component: user, level, assertive cookie, persona, conversation, saved lemmas
+  chat.tsx                 Client orchestrator: useChat, saving words, explain-grammar, assertive gate
+  layout.tsx               Root layout, fonts, pre-paint theme script, <ConfirmProvider>, <AppToaster>
+  globals.css              Tailwind v4, light/dark tokens (incl. the Turkish palette), panel animations
+  api/chat/                POST /api/chat, a thin controller
+  api/ask/, api/explain/   signed-in Ask stream; on-demand grammar explanation
+  api/translate/           Azure translate, plus /words for saveable units
+  api/quota/               read-only allowance check
+  api/export/              JSON download of the learner's words, notes and categories
+  auth/                    Server Actions (sign in/up, codes, Google, level, timezone, change password,
+                           delete account), OAuth callback, email-link confirm
+  vocab/                   /vocab: word list, add/edit word, discover, flashcard session, Server Actions
+                           (also used by notes)
+  notes/                   /notes: notes list, categories, TipTap editor
+  settings/                /settings: account, sign-in methods, password, export, delete account
+  review/                  redirects to /vocab
+  login/                   sign-in, code entry, password reset
+  components/              site-header (header + phone tab bar), chat-bar, chats-menu, tools-launcher,
+                           chat/ (thread, composer, side panel), glossed-text, word-popover,
+                           translation-panel, quota-banner, install-banner, glyph (icons), and the
+                           shared button/pill/field/select/modal primitives
+  hooks/                   use-theme, use-quota, use-stick-to-bottom, use-install-prompt
+  manifest.ts, icon*.tsx, pwa-maskable/   installable-app metadata and icons
 lib/
-  chat-request.ts          Runtime validation, request limits, and text-only model-history sanitizer
-  prompts.ts               Every system prompt: persona + level + turn-by-turn question guidance for
-                           the reply, STRICTNESS_BY_LEVEL + English-stand-in rules for the correction,
-                           buildGlossSystemPrompt, buildGrammarExplanationPrompt, LEMMA_RULES
-  reply.ts                 replySettings(level, persona, previousReply) — the reply call's model,
-                           system prompt and provider options, shared by chat.service.ts and the
-                           reply-level eval so both exercise identical settings
-  ask.ts                   streamAskAnswer() — concise Ask prompt, Groq 20B model and usage logging
-  explain.ts               streamGrammarExplanation() — the on-demand grammar-explanation call
-  tutor.ts                 detectCorrection() + CorrectionSchema (usedEnglish, correctionTranslation)
-  correction-card.ts       hasCorrectionCard() — whether a Correction has anything to render; its own
-                           module (not tutor.ts) so the client component can import it without pulling
-                           in the Groq SDK
-  gloss.ts                 glossText() + WordGlossSchema + ReplyGloss (translation + words) +
-                           normalizeReplyGloss() (reads old bare-array rows and new {translation,words} rows alike)
-  personas.ts              PersonaProfile type, FALLBACK_PERSONA (used if the personas table/row is
-                           unreachable, and by evals, which have no Supabase session)
-  chat-types.ts            LangTutorUIMessage (typed data parts: correction, gloss, messageIds,
-                           explanations, rateLimited, conversation, savedLemmas, notice)
-  mistake-types.ts         MISTAKE_TYPES taxonomy (single source of truth)
-  constants.ts             Conversation starters
-  srs.ts                   FSRS wrapper: row <-> ts-fsrs Card, gradeCard, previewIntervals,
-                           retrievability, dayStart (4am local); NEW_PER_DAY / REVIEWS_PER_DAY
-  cloze.ts                 buildVocabCloze (blank the saved word, emphasize a separable particle,
-                           English->German fallback) + checkAnswer (umlaut substitutes, case note).
-                           Currently unused by the UI; kept for typed/grammar cards (F4)
-  text.ts                  stripPunctuation, changedWordIndices, sentenceContaining (moved out of
-                           chat.tsx / glossed-text.tsx so the server can use them)
-  *.test.ts                Unit tests for request validation, srs, cloze and text (`npm test`)
-  stopwords.ts             DEPRECATED (only used by the deprecated chips)
-  services/                One module per table, plus chat.service (orchestration), persona.service,
-                           card.service (review queue, due count, recordReview over cards + review_logs)
-                           (read-only personas lookups)
-  supabase/                client.ts (browser), server.ts (per-request), proxy.ts (session refresh),
-                           service-role.ts (RLS-bypassing PostgREST client)
-  types/db.ts              Hand-written row types mirroring the migrations (incl. Persona,
-                           conversations.persona_id, messages.grammar_explanation, and from 0005
-                           Card, CardSchedule, ReviewLog, Profile.timezone)
-evals/                     cases.ts (24 correction cases, now incl. English-stand-in cases),
-                           gloss-cases.ts (17 lemma cases), reply-level-cases.ts (A1/A2 sentence-length
-                           and tense limits, helper-phrasing check, question-share over a scripted chat)
-scripts/run-evals.ts       Eval runner — correction | gloss | reply
-scripts/docs-status.sh     `npm run docs:status`: code commits the docs haven't caught up with
-.github/workflows/         docs-sync.yml warns on stale docs; quality.yml requires test/lint/build
-supabase/migrations/       0001 schema + RLS, 0002 gloss endpoint, 0003 annotations + titles,
-                           0004 personas + persona_id + grammar_explanation + 'explain' usage endpoint,
-                           0005 flashcards (cards, review_logs, vocab-card trigger, record_review, timezone),
-                           0006 reverse cards (cards.direction, two cards per word, backfill),
-                           0007 daily_usage + consume_message() (daily limits and the global cap)
-supabase/email-templates/  confirm-signup.html, pasted by hand into Supabase → Authentication →
-                           Emails (not deployed by anything)
-proxy.ts                   Next 16 proxy (ex-middleware): Supabase session refresh
-next.config.ts             Server Action allowedOrigins for Vercel aliases
-(no public/avatars/)        the persona has no avatar image (avatar_url is null); the placeholder
-                           ramanath.svg was deleted in fd7e4ac, so the folder no longer exists.
-                           PersonaAvatar falls back to an initial badge. See §8.2 and §12.
+  languages/               the language packs (§2.1)
+  prompts.ts               every chat, correction, gloss and explanation system prompt
+  reply.ts                 replySettings(): model, system prompt and provider options for the reply
+  tutor.ts                 detectCorrection(): verdict, second look, corrected-sentence gloss
+  gloss.ts, ask.ts, explain.ts, word-lookup.ts, translator.ts   the other model and translate calls
+  topics.ts                pickTopics(): conversation ideas for this turn
+  weak-points.ts           which mistakes recur, and how they steer ideas
+  assertive.ts             the held-reply gate and retype comparison
+  chat-request.ts, chat-types.ts, correction-card.ts, quota.ts, auth-redirect.ts
+  srs.ts, review-session.ts, mask-target.ts, cloze.ts (unused), text.ts, word-units.ts
+  sanitize-note-html*.ts   one allow-list, with a browser and a server parser
+  starter-vocab/           starter word lists (German; the Turkish files are empty)
+  services/                one module per table, plus chat.service (orchestration)
+  supabase/                browser, server, proxy and service-role clients
+  types/db.ts              hand-written row types
+evals/                     correction, gloss, reply and ask cases
+scripts/                   run-evals.ts, import-wordlist.ts, docs-status.sh
+supabase/migrations/       0001-0014 for German; tr/ for Turkish
+supabase/email-templates/  confirm-signup.html, pasted by hand into Supabase
+proxy.ts                   Next 16 proxy: Supabase session refresh
 ```
 
 ### Layering
@@ -294,6 +251,8 @@ app/ (controllers, UI)  →  lib/services/*  →  lib/supabase/*  →  Postgres
 write data-conversation {id}                           (signed in)
 write data-notice 'history' if the save failed         (signed in)
 
+recentTopics, weakPoints = reads, only for a signed-in turn that offers ideas
+
 correctionDone = detectCorrection(userText)            ─┐ starts now
    → if hasMistake/usedEnglish but no `correction`:     │
      throw (treated as a failed check, not "no mistake")│
@@ -302,6 +261,7 @@ correctionDone = detectCorrection(userText)            ─┐ starts now
    → recordMistake → mistake_history                    │
    → annotateMessage(userMessageId, {correction})       │
                                                         │ run
+topics = pickTopics(...) ; recordTopicOffers(...)      │
 result = streamText(reply, persona, level); writer.merge(...) ┤ concurrently
                                                         │
 assistantSave = result.text → saveMessage(assistant)   ─┤
@@ -312,15 +272,16 @@ glossDone = result.text → glossText(reply)             ─┘
    → annotateMessage(assistantId, {gloss})
    → getSavedLemmas(gloss.words) → data-savedLemmas      (id 'saved-reply')
 
-await Promise.all([correctionDone, result.text, glossDone, assistantSave])
+await Promise.all([correctionDone, result.text, glossDone, assistantSave, topicsRecorded])
 ```
 
 **Correction verdicts without a corrected sentence are failures, not
 "nothing to flag."** QA once saw a reply render with no correction card where
 one was expected; the fix is that `hasMistake: true` (or `usedEnglish: true`)
-with a null `correction` now throws inside the correction chain, which routes
-to the same `data-notice` failure path as a thrown Groq call, instead of
-silently writing a correction part with nothing to render. Every verdict —
+with a null `correction` is never rendered as one. `detectCorrection()` retries
+it (§5.1) and, if that fails too, throws `UnusableCorrectionError`, which is
+only logged. Any other failure writes a `data-correctionCheck` part
+(`status: 'failed'`) and a `data-notice`. Every verdict —
 success, "no mistake", or failure — is logged server-side
 (`console.info('[correction]', …)`) so a future report like that one can be
 matched against what the model actually returned.
@@ -349,6 +310,7 @@ or gloss never breaks a reply the learner already has. Notices are sent with
 |---|---|---|---|
 | `text` | reply deltas | `streamText` | yes (`messages.content`) |
 | `data-correction` | `Correction` (now incl. `usedEnglish`, `correctionTranslation`) | correction branch | yes, on the **user** row |
+| `data-correctionCheck` | `{status: 'failed'}` | correction branch, on failure | no |
 | `data-gloss` | `{translation, words: WordGloss}` | gloss branch | yes, on the **assistant** row (`messages.gloss`) |
 | `data-messageIds` | `{user, assistant}` (database row ids) | assistant-save branch | no (derivable from the conversation on reload) |
 | `data-explanations` | `{reply, correction}` (stored grammar explanations) | only on reload, by `app/page.tsx`'s `toUIMessages()` — a live turn has none yet | n/a — this part *is* the persisted value |
@@ -364,10 +326,19 @@ or gloss never breaks a reply the learner already has. Notices are sent with
 | Function | File | AI SDK call | Temperature | Schema |
 |---|---|---|---|---|
 | reply | `lib/reply.ts` (settings) + `lib/services/chat.service.ts` (call site) | `streamText` | default | — |
-| `detectCorrection()` | `lib/tutor.ts` | `generateObject` | 0 | `CorrectionSchema` |
+| `detectCorrection()` | `lib/tutor.ts` | `generateObject` | 0 | `ModelCorrectionSchema` |
 | `glossText()` | `lib/gloss.ts` | `generateObject` | 0 | `{ translation: z.string(), words: WordGlossSchema }` |
 | `streamGrammarExplanation()` | `lib/explain.ts` | `streamText` | default | — (plain text, not structured) |
-| `streamAskAnswer()` | `lib/ask.ts` | `streamText` on `openai/gpt-oss-20b` | 0.2 | — (plain text, 160 output tokens max) |
+| `streamAskAnswer()` | `lib/ask.ts` | `streamText` | 0.2 | — (plain text, 480 output tokens max, reasoning included) |
+
+**Correction pipeline.** `checkWithSecondLook()` accepts a first verdict that
+has something to show. Otherwise it asks again with
+`buildCorrectionSecondLookPrompt()`, a different checklist that hunts for
+English stand-ins and then reads each clause. So a clean message costs two
+calls. `suppressOrthographicOnlyCorrection()` drops a verdict whose only
+changes are case, diacritics, ß or punctuation. The word gloss is no longer
+part of the schema: a corrected sentence is glossed by a separate
+`glossText()` call, and if that fails the card shows without it.
 
 The first three use `providerOptions.groq.reasoningEffort = 'low'`.
 `streamGrammarExplanation` uses the same setting — explaining a rule needs a
@@ -386,10 +357,11 @@ to 500 characters, the current CEFR level, up to six recent roleplay messages,
 and up to four recent panel turns. The route enforces a 9,000-character body
 limit and clips each context message to 420 characters. It returns 401 for an
 anonymous caller before `consumeMessage`; a successful request spends one
-daily message and streams plain text. The model prompt treats a bare German
-sentence as a request for an English translation and a brief grammar
-breakdown, and a bare English sentence as a request for a German translation
-with a brief grammar note. It asks for at most 50 words. The Ask transcript
+daily message and streams plain text. The prompt asks for short English
+answers, a translation with a brief note when asked, and only bold, italics
+and bullets, which `chat/inline-markdown.tsx` renders. An answer cut off by the
+token cap is trimmed to its last whole sentence (`lib/ask-text.ts`). Reasoning
+is hidden. The Ask transcript
 is client-only, not persisted or sent to the roleplay model. Ask usage is
 currently recorded under the existing `explain` token-usage category because
 the database endpoint constraint has no `ask` value.
@@ -420,6 +392,22 @@ message allowance. Cached explanations still avoid a new model call.
   count, words per sentence, which tenses/conjunctions are allowed), not
   prose description — a vaguer version of this under-constrained gpt-oss at
   low reasoning effort (see `evals/reply-level-cases.ts`, §9).
+- **Per-turn notes.** `replySettings()` puts up to three notes between the
+  conversation style and the level limits: the question-streak guidance below,
+  conversation ideas and weak-point background.
+- **Conversation ideas (`lib/topics.ts`).** `pickTopics()` offers two of the
+  pack's ideas (153 German hooks about the persona's own week) when the learner
+  wrote three words or fewer, or on every third reply. The order is a shuffle
+  seeded by the conversation id, so a chat doesn't repeat itself. A1 gets only
+  the `basic` ones, and after two question-ending replies the `ask` ones are
+  dropped. For signed-in learners, ideas offered in other chats go to the back:
+  `topic_offers` stores a hash of each (60 most recent are read).
+- **Weak points (`lib/weak-points.ts`).** On the same turns, mistake types seen
+  3+ times in the 30 days before the chat began (at most two, never `other`)
+  and up to three words with flashcard lapses. Idea kinds that practise those
+  types take every other slot, and a private note tells the tutor to give one
+  chance to practise only if the learner's topic already touches it, never to
+  quiz or mention it. Both reads fail soft. German only.
 - **`buildTurnGuidance(previousReply, replyBeforePrevious)`**: appended to the
   system prompt only when the persona's **last two** replies both ended in a
   question — "respond with a statement instead of asking another question."
@@ -477,9 +465,9 @@ so a word gets the same lemma in a reply and in a correction:
 
 ### 5.4 Mistake taxonomy (`lib/mistake-types.ts`)
 
-`word_order, case_declension, gender_article, verb_conjugation,
-auxiliary_verb, preposition, adjective_ending, plural_form, word_choice,
-other`. This list appears in three places: the Zod enum, the
+Each language pack declares its own list. German: `word_order,
+case_declension, gender_article, verb_conjugation, auxiliary_verb,
+preposition, adjective_ending, plural_form, word_choice, other`. The list appears in three places: the Zod enum, the
 `mistake_history.mistake_type` CHECK constraint, and (planned) the Pinecone
 corpus tags. The CHECK constraint is **kept in sync by hand**.
 
@@ -498,8 +486,10 @@ written by hand and **must be updated whenever a migration changes a table**.
 
 | Table | Key columns | Written by | RLS |
 |---|---|---|---|
+| `note_categories` (0010) | `name`, unique per user ignoring case; `grammar_notes.category_id` points here, **ON DELETE SET NULL** | `note-category.service.ts` | full CRUD on own rows |
+| `topic_offers` (0014) | `conversation_id` (deliberately no FK), `topic_id` (hash of the idea), `offered_at` | `recordTopicOffers` | select/insert own; append-only |
 | `profiles` | `user_id` PK → auth.users, `cefr_level` (CHECK A1–C1, default A2), `timezone` (0005, IANA name, default UTC) | signup trigger; `updateCefrLevel` | select/update own; no insert/delete policy |
-| `vocab_entries` | `term`, `lemma`, `translation`, `example_sentence`, `source` (`new_word`/`mistake`), `note` (0009, nullable free-text personal note — separate from `translation`), **UNIQUE(user_id, lemma)** | `saveVocabEntry` (upsert, `ignoreDuplicates`); `updateVocabNote` (0009) | full CRUD on own rows |
+| `vocab_entries` | `term`, `lemma`, `translation`, `example_sentence`, `source` (`new_word`/`mistake`), `note` (0009, nullable free-text personal note — separate from `translation`), `example_translation` (0011), **UNIQUE(user_id, lemma)** | `saveVocabEntry` (upsert, `ignoreDuplicates`); `updateVocabNote` (0009) | full CRUD on own rows |
 | `grammar_notes` (0009) | `note` (not null), `example_sentence` (nullable), `created_at`. No link to `vocab_entries`, `cards`, or `mistake_history` — a standalone saved explanation, not a scheduled card (see §11) | `saveGrammarNote`/`updateGrammarNote`/`deleteGrammarNote`/`listGrammarNotes` (`lib/services/grammar-note.service.ts`) | full CRUD on own rows |
 | `mistake_history` | `mistake_type` (CHECK), `user_input`, `correction`, `explanation`; index `(user_id, mistake_type)` | `recordMistake` | select/insert/delete own; **no update**, since history can't be edited |
 | `personas` (0004) | `slug` UNIQUE, `name`, `age`, `city`, `bio`, `avatar_url`, `is_default` (partial unique index: at most one default) | migration seed only — content, not user data | select for `anon, authenticated`; no insert/update/delete policy at all (managed only via migrations / service role) |
@@ -510,6 +500,16 @@ written by hand and **must be updated whenever a migration changes a table**.
 | `cards` (0005) | `kind` (vocab_cloze/grammar_cloze), `vocab_entry_id` **or** `mistake_id` (each UNIQUE, ON DELETE CASCADE; CHECK exactly one), FSRS state (`state`, `due`, `stability`, `difficulty`, `scheduled_days`, `learning_steps`, `reps`, `lapses`, `last_review`), `suspended`; partial index `(user_id, due) where not suspended` | `create_vocab_card` trigger; `record_review` | full CRUD on own rows |
 | `review_logs` (0005) | `card_id`, `rating` 1–4, `state` **before** the review, FSRS snapshot, `reviewed_at`, `duration_ms`, `surface` (panel/review_page), `answer_given` | `record_review` | select own; insert own **and only against a card you own**; no update/delete |
 | `token_usage` | `endpoint` (CHECK chat/correction/gloss/explain/**drill**, extended in 0004 and 0005), token counts, `user_id` **ON DELETE SET NULL** | `logUsage` (service role) | **RLS on, zero policies** |
+
+**`undo_review` RPC (0012):** reverts the latest rating and deletes its log in
+one transaction. `review_logs` has no client delete policy, so this one is
+`SECURITY DEFINER` and checks ownership itself. The log doesn't keep the old
+due date, so the caller passes it back.
+
+**Migration state in production (checked 2026-12-07).** 0010-0014 and the
+Turkish schema are applied. The Turkish schema has no `topic_offers` table and
+no migration for it yet; the topic service logs the failed calls there and
+carries on.
 
 **Trigger:** `on_auth_user_created`, then `handle_new_user()` (`SECURITY
 DEFINER`, `search_path = ''`), inserts a `profiles` row for each new user.
@@ -559,7 +559,7 @@ and every UPDATE policy pairs `USING` with `WITH CHECK`.
 | Browser | `lib/supabase/client.ts` | Client Components (currently unused for data) |
 | Server | `lib/supabase/server.ts` | Created per request from `cookies()`. RLS applies as the user. |
 | Proxy | `lib/supabase/proxy.ts` | Called on every matched request from `proxy.ts`. `getUser()` refreshes the session and writes the new cookies to both the request and the response. |
-| Service role | `lib/supabase/service-role.ts` | A bare `PostgrestClient` that **bypasses RLS**. Server-only, and only for `daily_usage` and `token_usage`. |
+| Service role | `lib/supabase/service-role.ts` | A bare `PostgrestClient` that **bypasses RLS**. Server-only, and only for `daily_usage` and `token_usage`. The same key is used directly (not through this client) to delete an account (§7.2). |
 
 The service-role client uses `PostgrestClient` directly instead of
 supabase-js because supabase-js always builds a Realtime client, which throws
@@ -593,6 +593,12 @@ runner.
   Supabase Auth. The recovery link returns through `/auth/callback` to the
   reset form, where `updateUser` sets the new password. Redirect destinations
   are restricted to local app paths.
+- **Change password (Settings):** `changePassword` signs in with the current
+  password before `updateUser`, so an open session alone can't change it.
+  Google-only accounts are refused.
+- **Delete account (Settings):** needs `DELETE` typed, then calls the Auth
+  admin API with the service-role key. Rows cascade from `auth.users`, in both
+  the German and Turkish schemas, since the login is shared.
 - **Google OAuth:** `signInWithGoogle` builds its origin from the `Host` and
   `x-forwarded-proto` headers (the `Origin` header isn't reliable behind
   Vercel's proxy), redirects to Google, and `/auth/callback` exchanges the
@@ -664,6 +670,7 @@ one message; grammar explanations do not consume this allowance.
 - **One** `getSavedLemmas` call for the whole thread (batched in groups of 100
   lemmas to keep request URLs under proxy limits), reading lemmas out of
   `gloss.words` rather than a bare array.
+- Reads the `assertive_mode` cookie and passes it to `<Chat>`.
 - `pickStarters()` runs on the server (partial Fisher-Yates) so the starters
   match between server render and hydration.
 - `<Chat key={conversation?.id ?? 'new'}>` remounts the client component when
@@ -688,20 +695,11 @@ sources of truth while allowing them to change independently.
   to the same client state.
 - The chat column fills the viewport and scrolls its welcome or message area
   inside it, keeping the composer visible on a phone-sized screen.
-- **Stick-to-bottom scrolling** (`useStickToBottom`,
-  `app/hooks/use-stick-to-bottom.ts`) replaced a `useEffect` that called
-  `bottomRef.current?.scrollIntoView({ behavior: 'smooth' })` on every
-  `messages`/`status` change — which scrolled every scrollable ancestor (not
-  just the chat area), restarted mid-flight on each streamed chunk, and left
-  the bottom hidden once content kept growing after the last trigger
-  (translate button, "checking your German…", the correction card). The hook
-  tracks whether the learner is within ~80px of the bottom, re-sticks on
-  content growth and on scroller resize (e.g. the mobile keyboard opening)
-  only while at the bottom, and shows a "↓ new message" pill — only for an
-  actual new `messages.length` increase while scrolled up, not for a panel
-  opening on an older message — that smooth-scrolls back down on click.
-  `.chat-scroll-area` sets `overflow-anchor: none` so the browser's own
-  scroll anchoring can't fight it.
+- **Stick-to-bottom scrolling** (`app/hooks/use-stick-to-bottom.ts`): follows
+  new content while the learner is within ~80px of the bottom, including on
+  content growth and scroller resize (the phone keyboard), and otherwise leaves
+  them alone and shows a "New message" button. `.chat-scroll-area` sets
+  `overflow-anchor: none` so the browser's own anchoring can't fight it.
 - `conversationId` is kept in a ref, updated from `data-conversation`, and
   sent in the `body` of each `sendMessage`, **alongside `level`** (§4.1's race
   fix). That's how a new chat's second message goes to the same conversation,
@@ -714,31 +712,29 @@ sources of truth while allowing them to change independently.
 - **Saving a word** is optimistic: the ✓ appears immediately, `saveVocabAction`
   runs, and on `ok: false` or an exception the ✓ is removed and a toast shows.
   The saved example sentence is the one sentence containing the word
-  (`sentenceContaining`, still in `app/chat.tsx`; only `stripPunctuation`
-  moved to `app/components/glossed-text.tsx`).
-- **Correction card:** the changed words are highlighted by a local multiset
-  diff of the original and corrected sentences (`changedWordIndices`), not by
-  anything the model returns. A card now shows for `usedEnglish` sentences
-  too, labeled "in German" (a different color from a mistake-type label)
-  rather than a grammar category — `hasCorrectionCard()` (`lib/correction-card.ts`)
-  decides whether a `Correction` has anything to render at all, used both in
-  `ChatThread` and in `chat.service.ts`'s failure check (§4.3).
-  - **Collapsible.** `CorrectionCard` (extracted from `ChatThread` in
-    `chat-content.tsx`) is open by default with a small ▾/▸ toggle; collapsed,
-    it shows one line — "N word(s) fixed" (hasMistake) or "N word(s) in
-    German" (usedEnglish only), N from the same `changedWordIndices` count —
-    using the existing `.gloss-panel` grid-collapse CSS, not unmounting.
-    State is per card and not persisted.
-  - **Save as a grammar note.** A "+ save as note" chip next to
-    `correction.explanation` (signed-in only) expands an inline, editable
-    textarea pre-filled with the explanation (and the corrected sentence as
-    its example) so the learner can shorten or rewrite it before saving via
-    `saveGrammarNoteAction` (`onSaveGrammarNote`, threaded down from
-    `app/chat.tsx` the same way `onSaveWord` is). No LLM call: it saves
-    whatever text is in the box. Once saved it shows "✓ saved as note" and
-    offers no further action — like a saved vocab word, this is a dead end
-    with **no persistence of the saved state across a reload**, so the same
-    explanation can be saved as a note twice (§12).
+  (`sentenceContaining`, `lib/text.ts`).
+- **Correction card:** sits under the learner's own message, though its data
+  arrives on the reply. Meanwhile the thread says "Checking your German…",
+  then shows either the card, "No corrections" or a failure line. The card is
+  **collapsed** to a summary ("2 words fixed") and a mistake-type chip. Changed
+  words are highlighted by a local diff (`changedWordIndices`), not by the
+  model. A sentence with English words but no mistake gets an "in German" chip.
+  Signed-in learners can **Save as note** in one tap: the explanation is filed
+  under a category named after the mistake type, with the corrected sentence as
+  its example. The saved state isn't persisted (§12).
+- **Assertive mode** (`lib/assertive.ts`): a switch under the composer, stored
+  in the `assertive_mode` cookie (per browser, works signed out). While on,
+  `Chat` remembers the index of each message it sends, and `assertiveGate()`
+  hides that turn's reply while the verdict is pending and, if there is a
+  mistake, until the learner types one attempt. The card opens, the composer
+  asks for the corrected sentence, and the next send is **not** sent to the
+  server: it is shown under the card with "That matches" or "Not quite the
+  same", and the reply appears. Right or wrong, one attempt is enough. The
+  comparison ignores case and punctuation and forgives missing umlauts and ß
+  (`retypeFolds`), except where that would accept the original mistake. English
+  stand-ins, clean messages and failed checks are never held, and a spent
+  daily allowance doesn't block the retype. The reply is generated and saved as
+  usual, so the mode costs no tokens, and a reload shows it unheld.
 - **Per-word reading is now `GlossedText`** (`app/components/glossed-text.tsx`,
   moved out of this file): hovering a word still shows a quick translation;
   clicking/tapping it pins a small menu with the dictionary form and a
@@ -756,22 +752,18 @@ sources of truth while allowing them to change independently.
   exists yet, the translate button renders disabled and pulsing in its final
   position rather than a separate "gloss…" line, so there's no layout jump
   when it becomes clickable.
-- **Learning tools panel:** a small fixed "Tools ‹" edge tab opens a full-height,
-  native modal dialog; its chevron closes it. For anonymous visitors, the tab
-  opens the shared native confirmation dialog and "Create account" navigates
-  to `/login?mode=signup`. Ask and Translate enforce the same boundary server-side.
-  The panel has **Ask and Translate** views only — the earlier "Words" tab
-  (listing every lemma seen so far in the thread, filterable, no model call)
-  was removed; word-saving now lives inside Translate itself (below) or on
-  `/vocab` via `AddWord`. `app.chat.tsx` can open the panel pre-set to a given
-  view (`openOnView`), used by the quota takeover card's "Translate" CTA.
-  Ask reads the `/api/ask` text stream using `fetch` and keeps its turns in
-  React state for the current page visit. Translate sends up to 200 characters
-  to `/api/translate`, using Azure Dictionary Lookup for isolated words and
-  Text Translate for phrases or fallback. A swap button changes German ↔
-  English. The route consumes separate atomic counters in `daily_usage`
-  through `consume_translation` (migration `0008`): 50 per signed-in user and
-  300 app-wide per UTC day. The Azure key and region remain server-only.
+- **Learning tools panel:** the header's **Tools** button (Chat, Words, Notes
+  and Settings) opens a native modal `<dialog>`: a side panel on wide screens,
+  a bottom sheet on phones. Anonymous visitors get a sign-up confirm instead,
+  and both routes enforce that server-side. `chat/side-panel.tsx` still has a
+  docked, non-modal layout (`dock` prop), but nothing passes it since
+  `c7f3944`. Views are **Ask** and **Translate**. Ask reads the `/api/ask` text
+  stream with `fetch` and keeps its turns in React state. Translate sends up to
+  200 characters to `/api/translate` (Azure Dictionary Lookup for single words,
+  Text Translate otherwise), has From/To labels with a swap button, and in the
+  chat offers **Put in chat**, which fills the composer. It consumes separate
+  atomic counters through `consume_translation` (0008): 50 per user and 300
+  app-wide per UTC day. The Azure key and region stay server-only.
   - **Single-word fast path.** When Azure's dictionary lookup succeeds and
     the word isn't a noun (`translateWithAzure` now also returns
     `{ source, target, posTag }`), `/api/translate` builds a ready-to-save
@@ -819,51 +811,33 @@ sources of truth while allowing them to change independently.
 
 ### 8.3 Other surfaces
 
-- `SiteHeader`: level select (now a custom `Select` listbox, not a native
-  `<select>`, so its open list can be styled — `app/components/select.tsx`),
-  a single **"chat"** trigger that opens the conversation dropdown
-  (`+ new chat` then the list; the separate "chat" nav link and "chats · N"
-  menu merged into one chip, active/yellow on `/`), remaining-message
-  indicator ("free trial" when signed out, "today" when signed in), theme
-  toggle, sign in/out. Now rendered as a sibling of the 860px content
-  column, in its own 1080px-wide wrapper (`app/chat.tsx`, `app/vocab/page.tsx`,
-  `app/login/page.tsx` each changed their top-level layout for this), rather
-  than nested inside that column — wider chrome without widening the reply
-  text's line length.
-  - **Mobile header has no hamburger.** Below `sm`, the row is logo ·
-    proficiency pill · "chat" trigger · an avatar button (initial only). The
-    avatar's dropdown holds the chat/vocab nav links (with the due badge),
-    theme toggle, and sign out — nav moved out of a separate menu into the
-    one account dropdown both breakpoints share.
-  - **"Install app"** appears in the account dropdown (desktop and mobile)
-    via `useInstallPrompt` (`app/hooks/use-install-prompt.ts`): on Chromium/
-    Android it captures `beforeinstallprompt` and calls its `prompt()`; on
-    iOS Safari (no such event) it opens the confirm modal with manual
-    "Share → Add to Home Screen" instructions; it's hidden once already
-    running in standalone mode, and hidden entirely on browsers with
-    neither signal.
-- `/vocab`: `VocabGrid` (`app/vocab/vocab-grid.tsx`) renders saved words as a
-  responsive grid of click-to-reveal cards (lemma always visible; translation,
-  example sentence, and now an optional personal note hidden until tapped),
-  with search, sort, filters (`all`/`due`/`mistakes`/`missing`/**`notes`**),
-  ready status, and a page-level "show all / hide all" toggle. A card's own
-  flip state and the toggle combine with XOR,
-  so toggling "show all" clears individual flips rather than fighting them.
-  Resets to all-hidden on every page load/navigation by design — it's meant
-  to double as light self-testing, not a persistent reading view. Replaced
-  the earlier flat list. A revealed card is tinted with a faint wash of
-  `--accent-ink` (`bg-accent-ink/[0.08]`), not `bg-soft`: `--soft` is too
-  close to `--panel` in both themes for the two states to read as different.
-  Card grid minimum width is 260px (was 200px), to fit the added note field.
-  - **Personal word notes.** A revealed card shows its `vocab_entries.note`
-    (0009) if set, or an "add a note…" affordance if not; both open the same
-    inline textarea + Save/Cancel pattern, saved via `updateVocabNoteAction`.
-    Free text the learner writes themselves — no model call.
-  - **"My notes" filter.** Selecting `notes` swaps the grid to
-    `grammar_notes` rows (`grammar-note-card.tsx`), rendered as cards with
-    edit (same inline textarea) and delete (`remove-grammar-note-button.tsx`,
-    confirm-before-delete like `remove-word-button.tsx`) controls; the word
-    search/other filters are inert while it's selected.
+- **Header** (`app/components/site-header.tsx`): the same on every page, with
+  logo, Chat / Words / Notes tabs (due badge on Words), level select, Tools and
+  the account menu (Settings, Change password, Light/Dark/Auto theme, Install
+  app, Sign out). Signed out it shows **Sign in** instead. Phones get the three
+  tabs in a bottom bar (`BottomNav`). `PageHeader` wraps it with level, theme
+  and tools state for the non-chat pages.
+- **Chat sub-bar** (`chat-bar.tsx`, `chats-menu.tsx`): the persona, and for
+  signed-in learners the chat history (reopen, delete) and New chat.
+- **Empty chat:** persona, level and messages left, a heading, and three
+  starters.
+- **Theme** (`app/hooks/use-theme.ts`): light, dark or follow the system. A
+  script in `<head>` applies a stored choice before first paint, `theme-color`
+  tags follow it, and the switch is a circular reveal where View Transitions
+  exist and motion isn't reduced.
+- **`/vocab`:** `VocabGrid` shows saved words as cards with search, a filter
+  (all / ready to review / from corrections / missing meaning) and sort; on
+  phones these sit behind a **Filters** button. Meanings show by default and
+  **Hide all meanings** turns the list into a self-test. A word can be edited
+  (including its example translation) or removed.
+- **`/notes`:** grammar notes and word notes in one list, with user-managed
+  categories. Grammar notes are rich text (TipTap, five-tool toolbar, Markdown
+  paste) stored as HTML, sanitized by one allow-list that runs in the browser
+  and, with `parse5`, on the server before saving. Limits are 5,000 visible and
+  30,000 stored characters. Word notes stay plain text.
+- **`/settings`:** account details, sign-in methods, change password, **Export
+  my data** (`/api/export`: words, grammar notes, categories) and delete
+  account (§7.2).
 - **Flashcard session** (`app/vocab/vocab-browser.tsx`, `flashcard-session.tsx`):
   one mode-aware **Practice** button replaced the separate **Review due
   words** / **Extra practice** buttons the 2026-10-21 UI audit flagged (a
@@ -874,8 +848,9 @@ sources of truth while allowing them to change independently.
   "Practising ahead: nothing here is due yet.") or **Back to my words**.
   `startSessionAction()` loads the chosen queue on click (now also taking the
   skipped-words list, since practice rounds mix in new words — below) and
-  returns plain card data; the session replaces the grid, then automatically
-  returns to it with a completion summary when its available cards are done.
+  returns plain card data; the session opens as a full-screen overlay with a
+  progress bar and trapped focus, and returns to the list with a summary.
+  - **Undo** (button or Z) reverts the last rating through `undo_review`.
   - **New words mixed into practice (~25%).** `startSessionAction` also
     returns up to 10 unseen starter words
     (`Math.min(10, Math.round(reviewCount / 3))`, same selection as
@@ -885,12 +860,12 @@ sources of truth while allowing them to change independently.
     words** / **Skip**, no grading — sharing `DiscoverCard`/
     `useDiscoverMeanings` (`app/vocab/discover-card.tsx`) with the standalone
     Discover flow below. `ReviewSummary.added` counts how many were added.
-  - Anki-style flip card: the German lemma shows, **Show answer** (Space /
+  - Anki-style flip card: the lemma (or, reversed, its meaning) shows, **Show answer** (Space /
     Enter) reveals the meaning and the saved example sentence, then four
     buttons (Again / Hard / Good / Easy, keys 1-4), each labelled with when
     the card returns (`previewIntervals` + `formatInterval`).
-  - Grading awaits `gradeCardAction`. Each card appears once per round;
-    learning steps scheduled for later stay for another round. A failed save
+  - Grading awaits `gradeCardAction`. A card still in a learning step returns
+    a few cards later in the same round until it graduates. A failed save
     keeps the card on screen for retry. A stale card asks the learner to
     reload the queue.
   - Every grade is logged with `surface = 'review_page'` (the only surface
@@ -911,9 +886,9 @@ sources of truth while allowing them to change independently.
   away the other); the other direction is buried for that day. A reverse card is skipped when the word has no saved
   translation. Code treats a missing `direction` as `forward`, so it runs
   before 0006 is applied, just without reverse cards.
-- **Front sentence toggle:** a checkbox on the card shows
-  the saved example on a forward card's front (remembered in
-  `localStorage`).
+- **Sentence hint:** a checkbox shows the saved example on a forward card's
+  front with the target word masked (`lib/mask-target.ts`, best effort),
+  remembered in `localStorage`.
 - **Timezone:** `SiteHeader` calls `saveTimezone` once per browser session,
   writing the browser's IANA zone to `profiles.timezone`, so the 4am day start
   is the learner's, not UTC's.
@@ -970,17 +945,16 @@ sources of truth while allowing them to change independently.
   JSON files: cleaned lemma ("die Adresse,-en" → "die Adresse"), one entry
   per lemma at its lowest level. About 640 A1, 540 A2 and 1,700 B1 words.
 - `/review` is a one-line redirect to `/vocab`.
-- **Due badge:** `SiteHeader` shows the number of reviewable words in the
-  queue on the `vocab` link. `app/page.tsx` and `/vocab` compute it with
-  `getDueCount()` on each load; `gradeCardAction` revalidates the layout.
+- **Due badge:** `app/page.tsx` and the other pages compute it on each load;
+  `gradeCardAction` revalidates the layout.
 - `ConfirmProvider` / `useConfirm()`: a confirm dialog returned as a promise.
 - **PWA.** `app/manifest.ts` (name, icons, `display: 'standalone'`,
   `theme_color`/`background_color` matching `--paper`) plus icons generated
   at build/request time with `next/og`'s `ImageResponse` (`app/icon.tsx`
-  192px, `app/icon1.tsx` 512px + maskable, `app/apple-icon.tsx` 180px —
-  `pwa-icon.tsx` draws the brand tile: yellow fill, ink outline, a
-  stroke-weighted "S" since no bold font is bundled for `ImageResponse`), and
-  `appleWebApp` metadata in `app/layout.tsx`. **No service worker**: the
+  192px, `app/icon1.tsx` 512px, a full-bleed maskable one at `/pwa-maskable`,
+  `app/apple-icon.tsx` 180px), manifest shortcuts for New chat, Words and
+  Notes, `appleWebApp` metadata in `app/layout.tsx`, and a one-time install
+  banner once a chat has started. **No service worker**: the
   Next.js PWA guide for this version says a manifest over HTTPS is enough
   for installability, and this app's auth/per-user pages make caching HTML
   or API responses actively unsafe, so one was deliberately not added.
@@ -993,17 +967,17 @@ sources of truth while allowing them to change independently.
 model (via `lib/reply.ts`'s `replySettings()`) and Ask (via `lib/ask.ts`'s
 `askSettings()`) directly. The shared Ask settings let evals use the same
 prompt and generation parameters without logging eval usage to `token_usage`.
-Separately, `npm run test:ui` runs Vitest + React Testing Library component
-tests (quota banner, site header, vocab browser, add-word, translation
-words, translatable-result) — these are ordinary assertions against rendered
-output, not model evals, and run without a Groq key.
+Separately, `npm run test:ui` runs the Vitest + React Testing Library
+component tests: ordinary assertions against rendered output, not model evals,
+with no Groq key needed. Evals have not been extended since 2026-10-31; prompt
+changes since then (ideas, weak points) rest on unit tests and spot checks.
 
 | Suite | Cases | Pass rule | Expected |
 |---|---|---|---|
 | correction (`evals/cases.ts`) | 27 | `hasMistake` matches, `mistakeType` matches when specified, and `usedEnglish` matches when specified. Includes clean sentences, A1-vs-C1 pairs, English stand-ins, and capitalization/keyboard-spelling controls. | Earlier 24-case baseline: 19–20/20 of the original 20 (`auxiliary-verb-1` flips between runs); the 4 English cases passed steadily. The 3 new spelling cases await a live run. |
 | gloss (`evals/gloss-cases.ts`) | 19 | Each listed word gets an accepted lemma (case- and whitespace-insensitive) in **all 3 runs**; every run's sentence `translation` must be non-empty | all pass |
 | reply (`evals/reply-level-cases.ts`) | 12 reply cases + 1 scripted 8-turn conversation | Per case: A1/A2 replies stay within their sentence-count/length/tense limits (`REPLY_LIMITS`), no helper phrasing (`HELPER_PHRASES`), and an English stand-in comes back used in German (`expectContains`). Across the scripted conversation: at most half the replies end in a question (`MAX_QUESTION_SHARE`), checked turn-by-turn against the real `buildTurnGuidance()` behavior, not just a static sample. | all pass as of the prompt in `lib/prompts.ts` as of 2026-09-30 |
-| ask (`evals/ask-cases.ts`) | 8 sentence/question cases | Two-line format for bare phrases, direct-answer format for questions, required translation/rule fragments, and rejection of known wrong case/tense claims. Prints every answer for manual German review; one run is not a reliability estimate. | 20B repeatedly failed the `auf das Wochenende` case; 120B scored 7–8/8 across two runs but once called mixed adjective inflection "weak" |
+| ask (`evals/ask-cases.ts`) | 8 sentence/question cases | Required facts and rejection of known wrong case/tense claims; format and length aren't checked. Prints every answer for manual German review; one run is not a reliability estimate. | 20B repeatedly failed the `auf das Wochenende` case; 120B scored 7–8/8 across two runs but once called mixed adjective inflection "weak" |
 
 - `withRateLimitRetry` waits as long as Groq's 429 message asks, so hitting
   the free tier's 8k tokens/min limit doesn't count as a failed case. It also
@@ -1014,9 +988,8 @@ output, not model evals, and run without a Groq key.
 - Gloss cases run one at a time and take a few minutes. The reply suite's
   question-share check runs its 8 turns sequentially (each depends on the
   previous reply, for `buildTurnGuidance`), so it's not parallelizable either.
-- Ask defaults to `openai/gpt-oss-20b`. Run
-  `ASK_EVAL_MODEL=openai/gpt-oss-120b npm run eval -- ask` to compare with the
-  main-chat model. The runner reports token totals, not current dollar cost.
+- Ask evals use the app's model (`openai/gpt-oss-120b`) unless
+  `ASK_EVAL_MODEL` names another. The runner reports token totals, not current dollar cost.
 - **Nothing runs model evals automatically.** They make real Groq calls. CI
   runs deterministic unit tests, lint, and a production build in
   `quality.yml`, while `docs-sync.yml` checks whether this doc is behind the
@@ -1034,12 +1007,12 @@ output, not model evals, and run without a Groq key.
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | public | browser, server and proxy clients |
 | `SUPABASE_SERVICE_ROLE_KEY` | **server only** | `daily_usage`, `token_usage` |
 | `GLOBAL_DAILY_MESSAGE_CAP` | server, optional | messages the whole app serves per UTC day (`session.service.ts`); defaults to 300. Set it in Vercel as well as `.env.local` |
+| `NEXT_PUBLIC_APP_LANGUAGE` | public, build time | `de` (default) or `tr` (§2.1) |
+| `NEXT_PUBLIC_SUPABASE_SCHEMA`, `SUPABASE_SCHEMA` | public / server | `public` (default) or `tr`; set both alike |
+| `AZURE_TRANSLATOR_KEY`, `AZURE_TRANSLATOR_REGION` | server | Translate |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | server | planned (grammar RAG embeddings), unused |
 
-The Groq project used by `GROQ_API_KEY` must allow `openai/gpt-oss-20b`
-for Ask. If project model permissions use an "Only Allow" list, add the model
-under Groq → Settings → Projects → Limits. The model was enabled and three
-live Ask calls succeeded on 2026-10-20.
+The Groq project used by `GROQ_API_KEY` must allow `openai/gpt-oss-120b`.
 
 ### Deployment
 
@@ -1079,6 +1052,7 @@ done is in [ROADMAP.md](../ROADMAP.md), not here.
 | Gloss = word-by-word only | **Gloss = whole-sentence translation + word-by-word**, surfaced as a translation panel with per-word hover/tap menus, not an always-visible word list |
 | Corrections only flag mistakes | **Corrections also surface English-stand-in sentences** (`usedEnglish`) under an "in German" label, distinct from a mistake card, reflecting that the UI now explicitly invites English for unknown words |
 | Flashcards F4: grammar cards generated from repeated mistakes, scheduled with the same FSRS engine as vocab (`cards.kind = 'grammar_cloze'`, `lib/cloze.ts`) | **Not built yet** (F4 is still ⬜ in ROADMAP). What shipped instead is a smaller, separate feature — **grammar notes** (`grammar_notes` table, 0009): the learner manually saves/edits/deletes a correction's explanation as plain text, no FSRS, no scheduling, no automatic selection by the model. It deliberately does not touch `cards` or its `mistake_id`/`grammar_cloze` columns, which stay reserved for F4 if it's built later |
+| Assertive mode as a profile setting | **A cookie.** The mode only changes what the browser shows, so it needs no migration and works signed out |
 | — | Not in the original design at all: the persona system, on-demand saved grammar explanations (`/api/explain`), the level/profile race fix (§4.1), the correction-without-a-sentence failure fix (§4.3), the wider header layout, the vocab flip-card grid, the reply-level eval suite, conversation history with reopen/delete, persisted annotations (0003), error toasts, confirm modal, theme toggle, conversation starters, grammar notes, PWA installability |
 
 ## 12. Known limitations and tradeoffs
@@ -1103,6 +1077,15 @@ done is in [ROADMAP.md](../ROADMAP.md), not here.
   attempt.
 - **The whole message list is sent every turn.** Nothing trims history before
   `streamText`, so the reply prompt grows with the conversation.
+- **Assertive mode lives in the browser.** A reload reveals a held reply, the
+  retype isn't saved, and the switch doesn't follow the learner to another
+  device. The Ask panel's chat context can include a reply still hidden on
+  screen.
+- **Weak-point steering is unmeasured.** Word steering was spot-checked;
+  grammar-area steering showed no clear effect in single replies, and the
+  mapping from idea kind to mistake type is judgement.
+- **The Turkish app has no conversation ideas, weak-point steering or starter
+  words.**
 - **The model name is repeated across call sites** (`lib/reply.ts`'s
   `CHAT_MODEL`, plus a `CORRECTION_MODEL`/`GLOSS_MODEL`/`EXPLAIN_MODEL`/`ASK_MODEL`
   constant in `tutor.ts`/`gloss.ts`/`explain.ts`/`ask.ts`) and the Groq
@@ -1119,8 +1102,7 @@ done is in [ROADMAP.md](../ROADMAP.md), not here.
 - **Old JSONB rows** can lack newer gloss fields (`lemma`, `lemmaTranslation`,
   and now the whole-sentence `translation` on `messages.gloss`). Readers must
   keep their fallbacks (`normalizeReplyGloss`, `lemmaTranslation || translation`).
-- **Unit tests cover pure functions** including scheduling, review selection,
-  quota parsing, and safe auth redirects. Services, routes and UI have no
+- **Tests cover pure functions and components.** Services and routes have no
   automated integration tests; evals are run by hand.
 - **Reviewing only works from `/vocab`** until F3 puts cards in the chat
   panel. `profiles.timezone` is set from the browser on the first page load of a
@@ -1158,15 +1140,13 @@ done is in [ROADMAP.md](../ROADMAP.md), not here.
   origin hasn't been checked.
 - **Skipped starter words are remembered per browser only**, so another
   device can offer them again.
-- **No suspend / undo / leech handling yet** (F5). Suspending needs a way to
-  un-suspend, so it ships with that UI.
+- **No suspend or leech handling** (F5). `cards.suspended` exists, but no UI
+  sets it.
 - **A session is the whole queue** (up to `NEW_PER_DAY` new + due reviews,
   capped at `REVIEWS_PER_DAY`), not a fixed-size batch.
-- **Only the main chat reply sets Groq's `reasoningFormat: 'hidden'`.** Ask
-  (`lib/ask.ts`) and the on-demand grammar explanation (`lib/explain.ts`)
-  stream without it, so either could leak raw reasoning tokens into what the
-  learner reads. No regression case catches this yet. See
-  [AI_PROMPT_AUDIT.md](AI_PROMPT_AUDIT.md), priority 1.
+- **`lib/explain.ts` doesn't set `reasoningFormat: 'hidden'`** (the reply and
+  Ask do), so an explanation could leak raw reasoning. No regression case
+  catches this. See [AI_PROMPT_AUDIT.md](AI_PROMPT_AUDIT.md), priority 1.
 - **`/api/explain` has no request-rate or cost guard.** It deliberately
   doesn't spend chat-message allowance, but accepts anonymous requests and
   makes an uncapped 120B call per nonempty request.
@@ -1187,6 +1167,8 @@ done is in [ROADMAP.md](../ROADMAP.md), not here.
 Things that cost real debugging time. Most are explained where they apply;
 this is the index.
 
+- **A file named `icon.tsx` anywhere under `app/` is a metadata route** to
+  Next, which broke the build once. The icon component is `glyph.tsx`.
 - **`writer.merge()` doesn't wait.** A branch left out of the final
   `Promise.all` writes to a closed stream and is silently lost. §4.3.
 - **An enum in the schema changes the verdict.** `z.enum(MISTAKE_TYPES)` made

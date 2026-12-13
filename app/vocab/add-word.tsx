@@ -248,7 +248,7 @@ export function AddWord({ savedLemmas, hasStarterWords = true, onAdded }: { save
             </span> : <label className="text-ink-2 mt-3 flex flex-col gap-1 text-sm">Meaning
               <input value={meaning} onChange={(event) => setMeaning(event.target.value)}
                 placeholder="Type a meaning" maxLength={500}
-                className="border-control bg-panel text-ink w-full rounded-md border px-3 py-2.5 text-sm outline-none" />
+                className="border-control bg-panel text-ink w-full rounded-md border px-3 py-2.5 text-sm outline-none focus:border-ink focus:ring-3 focus:ring-mark" />
             </label>}
             {(selected.word.example || selected.word.exampleTranslation) && <div className="text-ink-2 mt-2 text-sm">
               <p>{selected.word.example}</p>
@@ -270,7 +270,7 @@ export function AddWord({ savedLemmas, hasStarterWords = true, onAdded }: { save
             aria-activedescendant={showMenu && active >= 0 ? `${listboxId}-${active}` : undefined}
             placeholder={`Type a word in ${activeLanguage.name} or English…`} autoComplete="off" autoCapitalize="none" autoCorrect="off"
             spellCheck={false} maxLength={50}
-            className="border-control bg-panel text-ink w-full rounded-md border px-3 py-2.5 pr-10 text-sm outline-none" />
+            className="border-control bg-panel text-ink w-full rounded-md border px-3 py-2.5 pr-10 text-sm outline-none focus:border-ink focus:ring-3 focus:ring-mark" />
           {searchPending && <span role="status" aria-label="Searching suggestions" className="border-ink-3 absolute right-3 top-3 h-4 w-4 animate-spin rounded-full border border-t-transparent" />}
           {showMenu && <ul role="listbox" id={listboxId}
             className="border-hair bg-panel mt-1 max-h-[320px] w-full overflow-y-auto rounded-lg border p-1.5 animate-[fade-rise_160ms_ease-out]">

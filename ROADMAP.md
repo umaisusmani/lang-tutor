@@ -4,7 +4,7 @@ The one place feature status is recorded. Design notes live in local
 `plans/*.md` files (not committed), and they don't carry status. What is
 built, and how, is in [docs/TECHNICAL.md](docs/TECHNICAL.md).
 
-**Current sequence (2026-12-07):** The redesign, the language packs with a Turkish build, conversation variety, SQL-first weak-point steering and assertive mode are in. **Next up:** try the last three features in real signed-in chats, since steering hasn't been measured. After that: word forms, decks and flashcard import/export. The starter-word licence (see Phase 2) is still the one open release blocker.
+**Current sequence (2026-12-13):** The redesign, the language packs with a Turkish build, conversation variety, SQL-first weak-point steering, assertive mode and the long-chat fix are in. **Next up:** try conversation variety, steering, assertive mode and a chat past 20 exchanges in real signed-in chats; steering hasn't been measured. After that: word forms, decks and flashcard import/export. The starter-word licence (see Phase 2) is still the one open release blocker.
 
 Status: ✅ done · 🟡 partly done · ⬜ not started
 
@@ -22,13 +22,14 @@ Status: ✅ done · 🟡 partly done · ⬜ not started
 | Quota banner and count recovery | 🟡 | `dec1a4d` | Full takeover card (persona, due count, reset time, Translate CTA) once the learner's own daily cap is hit, replacing the composer; a compact one-line banner elsewhere (shared-cap reason, counter-outage retry) and count refresh after failures and UTC rollover. Live limit-state testing remains; see [UI audit](docs/UI_AUDIT.md). |
 | Email verification on signup | 🟡 | `96b4d0c`, `7d0ab39` | Code-entry screen, resend, `/auth/confirm` link fallback. "Confirm email" is on. Still to do: paste `supabase/email-templates/confirm-signup.html` into the Supabase "Confirm signup" template, and custom SMTP |
 | Conversation history (reopen, delete) | ✅ | `75083e2`, `e73d23c` | Not in the original plan |
+| Long chats (only recent history is sent) | ✅ | `fbad664` | Not in the original plan. Chats used to be rejected after 20 exchanges. Covered by unit tests, not yet tried as a long chat against the model |
 | Eval suites: correction, gloss, reply | ✅ | `55896e5`, `875969f`, `69615a7` | |
 | Token usage logging | ✅ | `ad002cf` | `token_usage` table |
 | Tutor personalization, SQL-first | 🟡 | `033b156`, `dfa11f8` | Recurring mistake types and forgotten words quietly steer the chat (German, signed in). No evals; grammar steering is unmeasured. Prior-conversation memory is not built. Design: `plans/v1.md` |
 | Semantic retrieval (RAG) decision | ⬜ | | Optional follow-up only if SQL-first personalization misses relevant history in evals/user tests; compare simpler SQL/summary selection against vector search first. Design: `plans/v1.md` |
 | UI pass + launch (step 7) | ✅ | `5dc547b`, `69615a7` | User reports launch prep complete; continue polish from tester feedback |
 | Conversation variety (ideas per turn, remembered across chats) | 🟡 | `f9ea579`, `a32338f` | Not in the original plan. Migrations `0013` and `0014` applied 2026-12-07. Not yet checked in real signed-in chats |
-| Redesign: shell, chat, words, practice, notes, mobile | ✅ | `1104194`, `c7f3944` | Not in the original plan. No signed-in check on a real phone yet |
+| Redesign: shell, chat, words, practice, notes, mobile | ✅ | `1104194`, `c7f3944`, `046a986` | Not in the original plan. `046a986` rounded the corners; this commit removes the extra focus box inside text fields. No signed-in check on a real phone yet |
 | Settings: change password, data export, delete account | ✅ | `1104194` | Export is JSON |
 | Turkish version (Starkuş) on language packs | 🟡 | `542d065`, `f467bb5` | Schema applied. No starter words, conversation ideas or weak-point steering |
 | UI audit follow-up | 🟡 | `bf2fffb`, `9c1fb29`, `0e357bc` | Empty-vocab onboarding, modal keyboard behavior, English-throughout auth copy (shared `PasswordInput`), password reset, and the single mode-aware Practice button (replacing the two separate buttons P1 flagged) are implemented. Browser and assistive-technology checks remain; see [the UI audit](docs/UI_AUDIT.md). |
@@ -44,9 +45,9 @@ Status: ✅ done · 🟡 partly done · ⬜ not started
 | Flashcards F3: review cards inside chat | ⬜ | | Reuses the flip card; sequence after initial learner feedback and personalization priorities are clearer |
 | Flashcards F4: grammar cards from repeated mistakes | ⬜ | | |
 | Flashcards F5: leeches, steering the tutor toward due words | 🟡 | `033b156` | Words with lapses can steer the chat. No leech handling |
-| Assertive mode (retype a correction before seeing the reply) | ✅ | this commit | Not in the original plan. A switch under the composer, remembered per browser. One attempt, not counted against the daily limit |
+| Assertive mode (retype a correction before seeing the reply) | ✅ | `4bba2ae`, `046a986` | Not in the original plan. A switch under the composer with a ? that explains it, remembered per browser. One attempt, not counted against the daily limit |
 | Undo a flashcard rating, edit a word, example translations | ✅ | `a7db30e` | Not in the original plan. Migrations `0011`, `0012` |
-| Personas | 🟡 | `69615a7` | One persona (Ramanath), pinned per conversation. No selector, no scenario personas, no avatar art. Design: `plans/phase2.md` |
+| Personas | 🟡 | `69615a7`, `046a986` | One persona (Ramanath), pinned per conversation, shown beside the replies as a 44px avatar. No selector, no scenario personas, no avatar art. Design: `plans/phase2.md` |
 | Tutor-initiated topics | ✅ | `69615a7`, `f63d967`, `f9ea579` | Brings up new topics from a rotating pool (see Conversation variety); forces a statement-only reply after two consecutive question-ending replies (was: after every one), and bio details (e.g. Rhine walks) are occasional, not default. See [AI_PROMPT_AUDIT.md](docs/AI_PROMPT_AUDIT.md) |
 | Recasting | 🟡 | `69615a7` | Only English stand-ins come back in German. Grammar mistakes aren't recast |
 | Level-gated glossing (B1+ tap to reveal) | ⬜ | | |

@@ -178,7 +178,7 @@ function LinkField({ editor, onClose }: { editor: Editor; onClose: () => void })
         if (event.key === 'Enter') { event.preventDefault(); apply(); }
         if (event.key === 'Escape') { event.preventDefault(); onClose(); editor.commands.focus(); }
       }}
-      className="border-hair bg-panel text-ink focus:border-control min-w-0 flex-1 rounded-lg border px-2 py-1 text-sm outline-none" />
+      className="border-hair bg-panel text-ink focus:border-ink focus:ring-3 focus:ring-mark min-w-0 flex-1 rounded-lg border px-2 py-1 text-sm outline-none" />
     <TableButton label="Apply" onClick={apply} />
     <TableButton label="Remove link" onClick={() => { editor.chain().focus().extendMarkRange('link').unsetLink().run(); onClose(); }} />
     {error && <span role="alert" className="text-ink-2 w-full text-xs">{error}</span>}
@@ -261,7 +261,7 @@ export function RichEditorImpl({ value, onChange, label, placeholder, minHeight 
     setTooLong(!isNoteWithinLimits(value));
   }, [editor, value]);
 
-  return <div className="border-hair bg-panel rounded-lg border">
+  return <div className="border-hair bg-panel has-[[role=textbox]:focus]:border-ink has-[[role=textbox]:focus]:ring-mark rounded-lg border has-[[role=textbox]:focus]:ring-3">
     {editor && <Toolbar editor={editor} linkOpen={linkOpen} setLinkOpen={setLinkOpen} />}
     {editor && linkOpen && <LinkField editor={editor} onClose={() => setLinkOpen(false)} />}
     <EditorContent editor={editor} />

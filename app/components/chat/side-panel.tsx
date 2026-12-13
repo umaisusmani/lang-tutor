@@ -459,7 +459,7 @@ export function ChatSidePanel({
                 rows={2}
                 aria-label={`Ask a ${activeLanguage.name} question`}
                 placeholder="Ask or paste a sentence…"
-                className="border-hair bg-panel text-ink placeholder:text-ink-3 focus:border-control resize-none rounded-md border px-3 py-2.5 text-sm outline-none"
+                className="border-hair bg-panel text-ink placeholder:text-ink-3 focus:border-ink focus:ring-3 focus:ring-mark resize-none rounded-md border px-3 py-2.5 text-sm outline-none"
               />
               <div className="flex items-center justify-between gap-2">
                 <span className="text-ink-3 text-xs">
@@ -535,7 +535,7 @@ export function ChatSidePanel({
                   rows={3}
                   aria-label={`Text to translate from ${translationDirection === translatorDirections.targetToEnglish ? activeLanguage.name : 'English'}`}
                   placeholder={translationDirection === translatorDirections.targetToEnglish ? `Type ${activeLanguage.name} here…` : 'Type English here…'}
-                  className="border-hair bg-panel text-ink placeholder:text-ink-3 focus:border-control w-full resize-none rounded-md border px-3 py-2.5 text-sm outline-none"
+                  className="border-hair bg-panel text-ink placeholder:text-ink-3 focus:border-ink focus:ring-3 focus:ring-mark w-full resize-none rounded-md border px-3 py-2.5 text-sm outline-none"
                 />
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">

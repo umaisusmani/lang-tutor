@@ -1,7 +1,7 @@
 # Starvogel — Technical Documentation
 
-> State of the codebase as of 2026-12-07: `dfa11f8`, plus assertive mode,
-> committed together with this revision. This describes what is **built**.
+> State of the codebase as of 2026-12-13: `046a986`, plus the text-field focus
+> fix, committed together with this revision. This describes what is **built**.
 > Feature status is in [ROADMAP.md](../ROADMAP.md); design notes live in local
 > `plans/*.md` files that aren't committed. For the user-facing overview, see
 > [README.md](../README.md). Where a plan and the code disagree, the code is
@@ -10,18 +10,12 @@
 > review of the Groq prompts in [AI_PROMPT_AUDIT.md](AI_PROMPT_AUDIT.md); both
 > predate the redesign.
 >
-> **Changes since the 2026-11-03 revision (`35df25c`):** one codebase now
-> serves two languages, German (Starvogel) and Turkish (Starkuş), through
-> **language packs** (§2.1). The UI was **redesigned**: a global header and
-> phone tab bar, a chat sub-bar, corrections under the learner's own message,
-> a Words list, a full-screen Practice overlay with undo, a Notes page with a
-> rich editor and categories, and a Settings page with password change, data
-> export and account deletion (§8). The tutor is offered **conversation
-> ideas**, remembers which ones it has used, and leans toward the learner's
-> **weak points** (§5.2). The correction check takes a **second look** at a
-> clean verdict. Ask moved to `gpt-oss-120b`. **Assertive mode** holds a reply
-> until the learner retypes a corrected sentence (§8.2). Migrations
-> 0010-0014 are applied (§6).
+> **Changes since the 2026-12-07 revision (`dfa11f8` plus assertive mode):**
+> long chats are no longer rejected, because the browser sends only recent
+> history (§4). Corners are rounder, the tutor's replies sit in **speech
+> bubbles** beside a larger avatar, and a **?** beside the assertive switch
+> explains it (§8.2). Text fields no longer draw the global focus ring on top
+> of their own (§13).
 
 ## Contents
 
@@ -157,8 +151,9 @@ app/
   login/                   sign-in, code entry, password reset
   components/              site-header (header + phone tab bar), chat-bar, chats-menu, tools-launcher,
                            chat/ (thread, composer, side panel), glossed-text, word-popover,
-                           translation-panel, quota-banner, install-banner, glyph (icons), and the
-                           shared button/pill/field/select/modal primitives
+                           translation-panel, quota-banner, install-banner, persona-avatar,
+                           help-tip, glyph (icons), and the shared
+                           button/pill/field/select/modal primitives
   hooks/                   use-theme, use-quota, use-stick-to-bottom, use-install-prompt
   manifest.ts, icon*.tsx, pwa-maskable/   installable-app metadata and icons
 lib/
@@ -736,7 +731,10 @@ sources of truth while allowing them to change independently.
   (`retypeFolds`), except where that would accept the original mistake. English
   stand-ins, clean messages and failed checks are never held, and a spent
   daily allowance doesn't block the retype. The reply is generated and saved as
-  usual, so the mode costs no tokens, and a reload shows it unheld.
+  usual, so the mode costs no tokens, and a reload shows it unheld. A **?**
+  beside the switch (`HelpTip`, `app/components/help-tip.tsx`) explains the
+  mode: it opens on mouse hover, tap or Enter, and closes on Escape, blur or a
+  press elsewhere.
 - **Per-word reading is now `GlossedText`** (`app/components/glossed-text.tsx`,
   moved out of this file): hovering a word still shows a quick translation;
   clicking/tapping it pins a small menu with the dictionary form and a
@@ -800,9 +798,10 @@ sources of truth while allowing them to change independently.
     into it instead of `document.body`, promoting itself to the browser's
     top layer with `popover = 'manual'` / `showPopover()` so it still clears
     the dialog's own clipping and transforms.
-- **Persona avatar:** `PersonaAvatar` (`app/components/persona-avatar.tsx`)
-  renders next to each of the persona's replies and on the empty-chat screen.
-  It shows an image from `avatar_url` when set, or an initial badge when not
+- **Persona avatar:** the tutor's replies, the typing cursor and a held
+  reply all sit in speech bubbles beside a 44px face (`TutorRow`,
+  `chat/chat-content.tsx`). `PersonaAvatar` (`app/components/persona-avatar.tsx`)
+  renders that face and the one on the empty-chat screen. It shows an image from `avatar_url` when set, or an initial badge when not
   (currently always the latter — see §12).
 - Level changes write the cookie and, if signed in, call `saveLevel` — now a
   best-effort sync of the stored profile rather than something the next
@@ -1170,6 +1169,12 @@ done is in [ROADMAP.md](../ROADMAP.md), not here.
 Things that cost real debugging time. Most are explained where they apply;
 this is the index.
 
+- **A CSS rule outside `@layer` beats every Tailwind utility,** whatever its
+  specificity. The global `:focus-visible` ring was unlayered, so
+  `outline-none` did nothing and focused inputs got a second box inside their
+  own border. It and the `a` colour rule now live in `@layer base`
+  (`app/globals.css`). A field that uses `outline-none` has to style its own
+  focus.
 - **A file named `icon.tsx` anywhere under `app/` is a metadata route** to
   Next, which broke the build once. The icon component is `glyph.tsx`.
 - **`writer.merge()` doesn't wait.** A branch left out of the final
